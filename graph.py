@@ -167,8 +167,7 @@ def render(rec, comp=None, cache=None, width=100):
             out.append(f"      <- {pre:<12} {STATUS[p['status']][0]} {tag:<12} "
                        f"{clip(p['description'], width - 46)}")
         if code in unknown:
-            out.append(f"      <- prerequisites not cached; set LEARNING_COMMONS_API_KEY "
-                       f"to look them up")
+            out.append("      <- nothing before it in the Coherence Map")
 
     out += ["", "-" * width,
             "mastery   n   90% interval   confidence",
@@ -185,9 +184,7 @@ def render(rec, comp=None, cache=None, width=100):
         out += ["", f"Never tested ({len(never)}), reachable as prerequisites:",
                 "  " + ", ".join(sorted(never))]
     if unknown:
-        out += ["", "Prerequisites unknown for: " + ", ".join(sorted(set(unknown))),
-                "  cached graph does not reach past these; a free "
-                "LEARNING_COMMONS_API_KEY extends it."]
+        out += ["", "Nothing comes before these in the Coherence Map: " + ", ".join(sorted(set(unknown)))]
     out += ["", "Learning Commons knowledge graph, CC BY 4.0."]
     return "\n".join(out)
 
@@ -429,12 +426,12 @@ def to_svg(rec, comp=None, cache=None, box=(206, 48), gap=(26, 86), pad=28):
             out.append(f'<path d="M{cx:.0f},{yb:.0f} v14" stroke="#bdbdbd" '
                        f'stroke-width="1.2" stroke-dasharray="3 3"/>')
             out.append(f'<text x="{cx:.0f}" y="{yb + 25:.0f}" text-anchor="middle" '
-                       f'font-size="9.5" fill="#9aa0a6">prereqs not looked up</text>')
+                       f'font-size="9.5" fill="#9aa0a6">nothing earlier listed</text>')
     legend = "  ".join(f"{k}" for k in ("mastered", "ok", "shaky", "weak", "untested"))
     out.append(f'<text x="{pad}" y="{height - 10:.0f}" font-size="11" fill="#5f6368">'
                f'every arrow runs from a prerequisite up to what it supports; rows are '
                f'dependency depth, not grade (G = grade); solid border = tested; '
-               f'a dashed stub means the chain continues but has not been looked up; '
+               f'a dashed stub means the Coherence Map lists nothing earlier; '
                f'dots inside a box are the components of that standard '
                f'&#160;|&#160; {legend}</text>')
     out.append("</svg>")
@@ -599,7 +596,7 @@ def _topic_lines(code, roster, width_chars=30, max_lines=2):
     return lines
 
 
-def to_svg_by_grade(rec, comp=None, cache=None, grades=(), cols=5, card=(200, 78), gap=12, pad=24):
+def to_svg_by_grade(rec, comp=None, grades=(), cols=5, card=(200, 78), gap=12, pad=24):
     """Standards grouped by grade then domain, coloured by status. No edges."""
     roster, no_sheet = _roster()
     cw, ch = card

@@ -1043,7 +1043,7 @@ def _draw_graph(c, fig, fx, fy, fw, fh):
 
 # ------------------------------------------------------------------ Grade 8 and high school
 
-def parallels(angle, labels, sure=True):
+def parallels(angle, labels):
     """Two parallel lines cut by a third. labels: {position: text}. Positions 0-3 are at the
     upper crossing and 4-7 at the lower one, each starting on the right above the line and
     going round anticlockwise; position 0 is `angle` degrees."""

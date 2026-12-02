@@ -78,7 +78,7 @@ python3 prepare_inbox.py                                      # straighten, read
 python3 record_paper.py <sha1> --readings '{"K1": "49.5", ...}'
 python3 record_paper.py <sha1> --diagnose '{"K7": "..."}'      # if a wrong answer is unexplained
 python3 review.py                                             # confirm readings flagged as unsure
-python3 skills.py                                             # updated record, graph and next plan
+python3 skills.py                                             # updated record and graphs
 ```
 
 **The answer boxes.** The page is straightened on the ten printed answer boxes
@@ -132,8 +132,9 @@ covers K–12, all from the Learning Commons knowledge graph:
   not cover Calculus or AP Statistics.
 
 `python3 sync_learning_commons.py --download DIR` rebuilds all three from the
-public bulk export, which needs no API key. It adds what is missing and never
-replaces a cached entry.
+public bulk export, which needs no API key. For a newer export add its number,
+such as `--version v1.18.0`. Changed prerequisites are updated and printed;
+components already in use are kept, because marked papers refer to them.
 
 A sheet can be planned for any level: K–8, Mathematics I–III, Algebra I, Geometry,
 Algebra II, Calculus or AP Statistics. Every level has been checked for what a
@@ -148,15 +149,8 @@ objects to count up to graphs of functions, scatter plots and circle diagrams.
 
 - **Claude Code.** Claude reads the answers off the photos, and the two skills
   in `.claude/skills/` run the loop from chat.
-- **Learning Commons access:** the Learning Commons connector in Claude, or a
-  free API key from https://platform.learningcommons.org in
-  `LEARNING_COMMONS_API_KEY`. The shipped cache covers K–12 as described
-  above, and `sync_learning_commons.py` refreshes it with neither. The key or
-  connector is needed only for `skills.py --expand` past the cache and
-  `verify_graph.py --refetch`.
-  The scripts themselves use only the API key; with the connector instead,
-  Claude fetches in chat and writes the result into `cache/`. Without either,
-  a lookup that misses the cache stops with an error rather than guessing.
+- Nothing from Learning Commons: the curriculum data is in `cache/`, and no API key
+  is used.
 
 ### Setup
 
@@ -274,29 +268,12 @@ from different datasets:
 
 Questions carry a CCSS code and Learning Commons learning-component IDs. When a
 skill fails repeatedly, `skills.py` walks back through the SAP Coherence Map to
-the standards it depends on and puts the untested ones on the next test, staying
-within about two grade levels.
+the standards it depends on and puts the ones not yet mastered on the next test.
 
-`prereq.py` works from `cache/prereqs.json` without a key. With a free key in
-`LEARNING_COMMONS_API_KEY` it fetches and caches anything missing. A standard
-that is neither cached nor fetchable raises rather than guessing: a wrong
-progression sends the next test after the wrong skill. `verify_graph.py` checks
-the cached edges against the source. Learning Commons data is CC BY 4.0 — show
-the `attributionStatement` wherever it is displayed.
-
-### Going deeper when the basics are the problem
-
-    python3 skills.py --expand        # needs LEARNING_COMMONS_API_KEY
-
-The bottom row of the graph is where the cached map ran out, not where the
-curriculum ends. When a node down there is weak, `--expand` pulls its
-prerequisites in so the chain keeps going — because a failing grade-5 skill
-usually means the grade-4 one under it deserves a look before drilling grade 5
-again. Only weak and shaky standards are expanded, so the graph grows where the
-evidence is.
-
-The grade floor adapts: normally two grades below working level, but it drops to
-one grade below the lowest standard that is actually weak, never past grade 3.
+`prereq.py` reads them from `cache/prereqs.json`. A standard that is not there
+raises rather than guessing: a wrong progression sends the next test after the
+wrong skill. Learning Commons data is CC BY 4.0 — show the attribution wherever it
+is displayed.
 
 ### Seeing the graph
 
@@ -384,16 +361,15 @@ answer in that column onto the wrong question.
 | `review.py` | Confirms readings flagged as unsure before they count. |
 | `review_card.py` | Renders a marked paper as one image: each question, what was read against what was expected, the skill, and the diagnosis. |
 | `skills.py` | Aggregates every paper into a per-skill record and plans what the next test should cover. |
-| `prereq.py` | Learning Commons: standards and their prerequisites, with a file cache. |
+| `prereq.py` | Looks up standards, their prerequisites and their components in `cache/`. |
 | `sync_learning_commons.py` | Rebuilds the K–12 rosters, components and prerequisites in `cache/` from the Learning Commons bulk export (no key needed). |
 | `graph.py` | The knowledge graph printed after every analysis: which pathways are tested, strong, weak or never reached. `--dot` emits Graphviz, `--svg` an SVG. |
-| `verify_graph.py` | Checks the cached prerequisite edges against Learning Commons. `--refetch` (needs a key) exits non-zero on any difference. |
 
 | | |
 |---|---|
 | `cache/syllabus.json` | The grade rosters, and which standards cannot be asked on a ten-box sheet. |
 | `cache/components.json` | Learning Commons components for each standard. |
-| `cache/prereqs.json` | Learning Commons prerequisites, seeded so the pipeline runs without an API key. |
+| `cache/prereqs.json` | Learning Commons prerequisites for each standard. |
 | `docs/` | The example images in this README. |
 
 Per student, in `students/<name>/`, and kept out of git because they hold the

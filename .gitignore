@@ -2,22 +2,13 @@ __pycache__/
 .venv/
 .DS_Store
 
-# Working notes, not part of the published project.
-HANDOFF.md
-
 # Children's names, photos, marked papers, sheets and graphs. Never commit: the repo is public.
 students/
-
-# Photos of the child's work and everything derived from them.
-old_photos/
+# Where photos used to go, in case one is dropped there out of habit.
 inbox/
-evidence/
-cache/*
 
-# ...except the curriculum data the planner needs to run. No personal data.
+# cache/ is published for the curriculum data only. No personal data.
+cache/*
 !cache/syllabus.json
 !cache/components.json
 !cache/prereqs.json
-
-# Generated sheets and their specs.
-tests/

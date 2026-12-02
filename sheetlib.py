@@ -534,11 +534,6 @@ def norm(x, y, w, h):
     sx, sy = MX1 - MX0, MY1 - MY0
     return [round((x - MX0) / sx, 4), round((MY1 - (y + h)) / sy, 4), round(w / sx, 4), round(h / sy, 4)]
 
-def corner_markers(c):
-    c.setFillColor(colors.black)
-    for cx, cy in ((MX0, MY0), (MX1, MY0), (MX0, MY1), (MX1, MY1)):
-        c.rect(cx - MK / 2, cy - MK / 2, MK, MK, stroke=0, fill=1)
-
 def qr_code(c, payload, x, y, size):
     w = qr.QrCodeWidget(payload, barLevel="M")
     b = w.getBounds()

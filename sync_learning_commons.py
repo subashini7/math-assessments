@@ -2,14 +2,15 @@
 
     python3 sync_learning_commons.py --data DIR     # DIR holds nodes.jsonl, relationships.jsonl
     python3 sync_learning_commons.py --download DIR # fetch the export into DIR first
+    ... --version v1.18.0                           # a newer export than the last one used
 
-The export is public and needs no API key (unlike the REST API in prereq.py):
+The export is public and needs no API key:
 https://docs.learningcommons.org/knowledge-graph/using-knowledge-graph/local-files
 
 Writes into cache/:
   syllabus.json    every grade's roster, K-8 plus HS, at one level of detail
   components.json  learning components for every roster standard (added, never replaced)
-  prereqs.json     Coherence Map prerequisites for every roster standard (added, never replaced)
+  prereqs.json     Coherence Map prerequisites for every roster standard, brought up to date
 
 One level of detail for every grade: the leaf standard. A standard whose parts
 are lettered (5.NF.B.5 -> 5.NF.B.5.a, 5.NF.B.5.b; type "Component" in the source)
@@ -27,9 +28,13 @@ numbers both 1.0, 2.0 ..., so their codes get a prefix here that is ours, not th
 source's: CALC-1.0, APSTAT-1.0. They sit outside CCSS, and the export has no
 learning components or prerequisites for them.
 
-Entries already in components.json and prereqs.json are kept as they are: the
-recorded papers were marked against them, and adding never-asked parts to a
-standard already worked on would change what the planner picks.
+Entries already in components.json are kept as they are: the recorded papers were
+marked against them, and adding never-asked parts to a standard already worked on
+would change what the planner picks. Prerequisites are not tied to papers, so a
+changed one replaces the old, and every change is printed.
+
+A standard new to the cache has not been checked for parts a written answer cannot
+show. The run lists them; add those parts to `not_on_sheet` in components.json.
 
 Learning Commons data is CC BY 4.0.
 """
@@ -37,7 +42,7 @@ import argparse, collections, datetime, json, re, subprocess
 from pathlib import Path
 
 VERSION = "v1.17.0"
-EXPORT = f"https://cdn.learningcommons.org/knowledge-graph/{VERSION}/exports"
+EXPORT = "https://cdn.learningcommons.org/knowledge-graph/{}/exports"
 CA_FRAMEWORK = "California Common Core State Standards - Mathematics"
 CACHE = Path(__file__).parent / "cache"
 GRADES = ["K", "1", "2", "3", "4", "5", "6", "7", "8"]
@@ -49,10 +54,10 @@ OWN_NUMBERING = {"Calculus Standards": ("Calculus", "CALC-"),
 ATTRIBUTION = "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license."
 
 
-def download(dest):
+def download(dest, version):
     dest.mkdir(parents=True, exist_ok=True)
     for f in ("nodes.jsonl", "relationships.jsonl"):
-        subprocess.run(["curl", "-sSfL", f"{EXPORT}/{f}", "-o", str(dest / f)], check=True)
+        subprocess.run(["curl", "-sSfL", f"{EXPORT.format(version)}/{f}", "-o", str(dest / f)], check=True)
 
 
 def load(data):
@@ -188,12 +193,12 @@ def build(items, lcs, frameworks, children, supports, builds):
     return rosters, parts, courses, components, pre, desc
 
 
-def write(rosters, parts, courses, components, pre, desc):
+def write(rosters, parts, courses, components, pre, desc, version):
     today = datetime.date.today().isoformat()
     syl_path = CACHE / "syllabus.json"
     syl = json.loads(syl_path.read_text())
     old = {g: set(r) for g, r in syl["grades"].items()}
-    syl["source"] = f"California Common Core State Standards - Mathematics, Learning Commons knowledge graph export {VERSION}, rebuilt {today}"
+    syl["source"] = f"California Common Core State Standards - Mathematics, Learning Commons knowledge graph export {version}, rebuilt {today}"
     syl["grades"] = rosters
     syl["grades_note"] = (
         "Every grade K-8 and HS is the complete California roster at one level of detail: "
@@ -218,29 +223,37 @@ def write(rosters, parts, courses, components, pre, desc):
     for c in added_c:
         comp["by_standard"][c] = components[c]
     if added_c:
-        comp["source"] += f"; {len(added_c)} standards added {today} from the Learning Commons export {VERSION}"
+        comp["source"] += f"; {len(added_c)} standards added {today} from the Learning Commons export {version}"
     comp_path.write_text(json.dumps(comp, indent=2, ensure_ascii=False))
 
     pre_path = CACHE / "prereqs.json"
     pc = json.loads(pre_path.read_text())
     every = {c for r in rosters.values() for c in r}
-    added_p = []
+    added_p, changed = [], []
     for code in sorted(every | set(parts)):
+        # A parent's prerequisites are those of its parts, so it has none of its own.
+        now = [] if code in parts else sorted(pre.get(code, []))
         if code in pc["standards"]:
+            entry = pc["standards"][code]
+            if sorted(entry["prereqs"]) != now:
+                changed.append((code, set(entry["prereqs"]), set(now)))
+                entry["prereqs"] = now
+            if code in parts:
+                entry["substandards"] = parts[code]
             continue
         g = next((g for g, r in rosters.items() if code in r),
                  "HS" if code.startswith("HS") else code.split(".")[0])
         d = next((r[code] for r in rosters.values() if code in r), None) or desc.get(code)
-        entry = {"description": d, "grade": g, "prereqs": sorted(pre.get(code, []))}
+        entry = {"description": d, "grade": g, "prereqs": now}
         if code in parts:
-            entry["prereqs"], entry["substandards"] = [], parts[code]
+            entry["substandards"] = parts[code]
         pc["standards"][code] = entry
         added_p.append(code)
     for code, d in desc.items():
         if d and code not in pc["descriptions"] and code not in pc["standards"]:
             pc["descriptions"][code] = d
-    if added_p:
-        pc["source"] += f"; {len(added_p)} standards added {today} from the Learning Commons export {VERSION}"
+    if added_p or changed:
+        pc["source"] += f"; {len(added_p)} standards added, {len(changed)} changed {today} from the Learning Commons export {version}"
     pre_path.write_text(json.dumps(pc, indent=2, ensure_ascii=False))
 
     print(f"{'grade':<14}{'before':>7}{'after':>7}")
@@ -254,6 +267,11 @@ def write(rosters, parts, courses, components, pre, desc):
     print(f"components: added {len(added_c)} standards, kept {len(comp['by_standard']) - len(added_c)}")
     print(f"prereqs: added {len(added_p)} standards, "
           f"{sum(1 for c in added_p if pc['standards'][c]['prereqs'])} with Coherence Map edges")
+    print(f"prereqs: changed {len(changed)}")
+    for code, was, now in changed:
+        print(f"  {code}: " + ", ".join([f"+{c}" for c in sorted(now - was)] + [f"-{c}" for c in sorted(was - now)]))
+    if added_c:
+        print("check these for parts a written answer cannot show: " + ", ".join(sorted(added_c)))
     missing = sorted(c for c in every if c not in comp["by_standard"])
     if missing:
         print(f"no learning components in the export for {len(missing)}: {', '.join(missing[:12])}"
@@ -265,11 +283,12 @@ def main():
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--data", type=Path, help="directory holding nodes.jsonl and relationships.jsonl")
     g.add_argument("--download", type=Path, help="download the export into this directory first")
+    ap.add_argument("--version", default=VERSION, help=f"which export, such as {VERSION} (the default)")
     a = ap.parse_args()
     data = a.data or a.download
     if a.download:
-        download(data)
-    write(*build(*load(data)))
+        download(data, a.version)
+    write(*build(*load(data)), a.version)
 
 
 if __name__ == "__main__":

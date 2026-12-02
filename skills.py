@@ -6,9 +6,9 @@ prerequisites on repeated failure), cover standards never asked (the student's
 grade, then the next), offer next-grade standards whose foundations are mastered,
 and bring back skills already answered right on a spaced schedule.
 
-    python3 skills.py --student Maya  # show the record and what comes next
-    python3 skills.py --json          # machine-readable, for the generator
-    python3 skills.py --plan --grade 3   # a sheet from one grade only
+    python3 skills.py --student Maya                   # the record, and the graphs redrawn
+    python3 skills.py --student Maya --plan            # what the next sheet should ask
+    python3 skills.py --student Maya --plan --grade 3  # a sheet from one grade only
 """
 import argparse, json, sys
 from collections import defaultdict
@@ -21,29 +21,6 @@ import students
 HERE = Path(__file__).parent
 WHO = students.current()
 PAPERS = WHO.papers
-
-# A student's sheets reach up to about two grades above their own. Prerequisites
-# further back than MAX_GRADES_BACK from there are reported but not put on a test: a
-# 10-year-old handed grade-3 work learns the wrong lesson about themselves.
-# High school standards carry no grade, so only their grade 7-8 foundations are limited.
-_LEVEL = 0 if WHO.grade == "K" else int(WHO.grade) if WHO.grade.isdigit() else 8
-WORKING_GRADE = _LEVEL + 2
-MAX_GRADES_BACK = 2
-# ...but a fixed floor fights the whole point of walking back. If a grade-5
-# standard is itself failing, its grade-4 prerequisites are exactly what needs
-# testing - refusing to go there would leave the real gap unexamined. So the
-# floor drops one grade below the lowest standard that is actually weak, and
-# stops there.
-ABSOLUTE_FLOOR = min(3, max(1, _LEVEL - 2))
-
-
-def grade_floor(rec):
-    weak = [prereq.grade_of(c) for c, r in rec.items()
-            if status(r) == "weak" and prereq.grade_of(c) is not None]
-    floor = WORKING_GRADE - MAX_GRADES_BACK
-    if weak:
-        floor = min(floor, min(weak) - 1)
-    return max(ABSOLUTE_FLOOR, floor)
 
 
 def load_papers():
@@ -158,67 +135,6 @@ def status(r):
     if r["wrong"] >= 1:
         return "shaky"
     return "ok"
-
-
-def pick_next(rec, cache=None, n_target=8, n_confidence=2, comp=None):
-    """What the next test should cover, and why."""
-    cache = cache if cache is not None else prereq.load_cache()
-    picks, seen = [], set()
-
-    def weak_parts(code):
-        """The components of `code` that are actually failing, so the next test
-        targets the operation that is wrong rather than the whole standard."""
-        return sorted((r["name"], cid) for cid, r in (comp or {}).items()
-                      if r["standard"] == code and r["wrong"] and not r["right"])
-
-    def add(code, why, source):
-        if code in seen:
-            return
-        g = prereq.grade_of(code)
-        if g is not None and g < WORKING_GRADE - MAX_GRADES_BACK:
-            picks.append({"standard": code, "why": why, "source": source,
-                          "skipped": f"grade {g} is more than {MAX_GRADES_BACK} levels back"})
-            seen.add(code)
-            return
-        seen.add(code)
-        parts = weak_parts(code)
-        picks.append({"standard": code, "why": why, "source": source,
-                      "description": prereq.describe(code, cache),
-                      "target_components": [{"id": cid, "name": name} for name, cid in parts],
-                      "focus": (f"weight this toward {', '.join(n for n, _ in parts)}"
-                                if parts else None)})
-
-    weak = [(c, r) for c, r in rec.items() if status(r) == "weak"]
-    shaky = [(c, r) for c, r in rec.items() if status(r) == "shaky"]
-
-    # Repeated failure first, and with it the prerequisites it may rest on.
-    for code, r in sorted(weak, key=lambda kv: -kv[1]["wrong"]):
-        add(code, f"wrong {r['wrong']} times", "failed")
-        try:
-            pres, _ = prereq.prerequisites(code, cache)
-        except RuntimeError as e:
-            picks.append({"standard": None, "why": str(e), "source": "prerequisite-lookup-failed"})
-            continue
-        for pcode in pres:
-            pr = rec.get(pcode)
-            if pr is None:
-                add(pcode, f"never tested, and {code} has failed {r['wrong']} times", "prerequisite")
-            elif status(pr) in ("weak", "shaky"):
-                add(pcode, f"also shaky, and {code} depends on it", "prerequisite")
-
-    for code, r in shaky:
-        add(code, f"wrong {r['wrong']} of {r['right'] + r['wrong']}", "shaky")
-
-    for code, r in rec.items():
-        if status(r) == "untested":
-            add(code, "seen on a paper but never answered", "untested")
-
-    confidence = [c for c, r in rec.items() if status(r) == "mastered"][:n_confidence]
-    testable = [p for p in picks if not p.get("skipped")]
-    return {"test": testable[:n_target],
-            "confidence": [{"standard": c, "why": "mastered; included so the test is not all weaknesses",
-                            "source": "mastered"} for c in confidence],
-            "skipped": [p for p in picks if p.get("skipped")]}
 
 
 SYLLABUS = HERE / "cache" / "syllabus.json"
@@ -540,41 +456,8 @@ def deal(picks, sheets):
     return out
 
 
-def expand_cache(rec):
-    """Pull prerequisites for the weak standards that are currently leaves.
-
-    A standard the child keeps failing is exactly the one whose foundations are
-    worth drawing, and those are the nodes sitting at the bottom of the graph
-    with nothing beneath them. Weak first, then shaky.
-    """
-    import os
-    cache = prereq.load_cache()
-    frontier = [(status(r), c) for c, r in rec.items()
-                if status(r) in ("weak", "shaky") and c not in cache["standards"]]
-    frontier.sort(key=lambda z: (z[0] != "weak", z[1]))
-    if not frontier:
-        print("Nothing to expand: every weak or shaky standard already has prerequisites cached.\n")
-        return
-    have_key = bool(os.environ.get("LEARNING_COMMONS_API_KEY"))
-    print(f"Expanding the graph beneath {len(frontier)} standard(s) with no prerequisites yet:")
-    for st, code in frontier:
-        if not have_key:
-            print(f"  {st:<6} {code:<12} would fetch (set LEARNING_COMMONS_API_KEY)")
-            continue
-        try:
-            got, src = prereq.prerequisites(code, cache)
-            print(f"  {st:<6} {code:<12} +{len(got)} prerequisite(s) via {src}: {', '.join(got) or '(none)'}")
-        except RuntimeError as e:
-            print(f"  {st:<6} {code:<12} failed: {e}")
-    if not have_key:
-        print("\nNo key set, so nothing was fetched. Free key: https://platform.learningcommons.org")
-    print()
-
-
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--json", action="store_true")
-    ap.add_argument("--target", type=int, default=8, help="skills to put on the next test")
     ap.add_argument("--no-graph", action="store_true", help="skip the knowledge graph")
     ap.add_argument("--dot", action="store_true", help="emit the graph as Graphviz and exit")
     ap.add_argument("--sheets", type=int, default=1, choices=(1, 2, 3),
@@ -586,10 +469,6 @@ def main():
                          "the plan works from the student's own grade")
     ap.add_argument("--coverage", metavar="GRADE", nargs="?", const=WHO.grade, type=students.level_arg,
                     help="show how much of a whole grade has been tested (default: the student's grade)")
-    ap.add_argument("--expand", action="store_true",
-                    help="fetch and cache prerequisites for weak standards that have none, so "
-                         "the graph can keep going down to the basics (needs "
-                         "LEARNING_COMMONS_API_KEY)")
     args = ap.parse_args()
 
     papers = load_papers()
@@ -654,15 +533,6 @@ def main():
             for name in sorted(r["unasked"]):
                 print(f"    - {name[:88]}")
         return
-    if args.expand:
-        expand_cache(rec)
-    plan = pick_next(rec, n_target=args.target, comp=comp)
-
-    if args.json:
-        print(json.dumps({"record": rec, "components": comp, "next": plan},
-                         indent=2, ensure_ascii=False))
-        return
-
     print(f"{WHO.name}, {students.show_level(WHO.grade)}: {len(papers)} paper(s) marked\n")
     out = WHO.cache
     out.mkdir(parents=True, exist_ok=True)
@@ -680,22 +550,7 @@ def main():
         for d in dict.fromkeys(r["diagnoses"]):
             print(f"{'':<14}   - {d[:90]}")
 
-    print("\nNext test should cover:")
-    for p in plan["test"]:
-        # A failed prerequisite lookup is recorded as a pick with no standard,
-        # so that the reason is not silently dropped; print it as a note.
-        if not p.get("standard"):
-            print(f"  (note) [{p['source']}] {p['why']}")
-            continue
-        print(f"  {p['standard']:<14} [{p['source']}] {p['why']}")
-        if p.get("description"):
-            print(f"  {'':<14}   {p['description'][:88]}")
-        if p.get("focus"):
-            print(f"  {'':<14}   {p['focus']}")
-    for p in plan["confidence"]:
-        print(f"  {p['standard']:<14} [{p['source']}] {p['why']}")
-    for p in plan["skipped"]:
-        print(f"  (skipped {p['standard']}: {p['skipped']})")
+    print(f"\nFor the next sheet: python3 skills.py{WHO.flag} --plan")
 
     if not args.no_graph:
         text = kgraph.render(rec, comp)

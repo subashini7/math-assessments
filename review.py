@@ -10,17 +10,63 @@ that step, in the terminal until there is a web page.
     python3 review.py --list     # just show what is pending
 
 Enter = accept the shown reading, or type the correct one. `s` skips, `q` quits.
+
+A confirmed answer is marked straight away against the sheet's spec, so it counts in
+the skill record. Answers voided by a parent are left alone.
 """
 import argparse, json
 
+import mark
+import record_paper
 import students
 
-PAPERS = students.current().papers
+WHO = students.current()
+PAPERS = WHO.papers
+
+
+def unmarked(paper):
+    """Confirmed answers with no mark: nothing is in doubt, but they do not count yet."""
+    return [q for q in paper.get("questions", [])
+            if q.get("confirmed") and q.get("right") is None and not q.get("voided")]
+
+
+def mark_confirmed(paper):
+    """Mark them against the sheet's spec. Returns the ones marked."""
+    todo = unmarked(paper)
+    if not todo:
+        return []
+    meta = WHO.prepared / str(paper.get("sha1")) / "meta.json"
+    path = record_paper.find_spec(json.loads(meta.read_text())) if meta.exists() else None
+    spec = {q["id"]: q for q in json.loads(path.read_text())["questions"]} if path else {}
+    done = []
+    for q in todo:
+        sq = spec.get(q["id"])
+        if not sq or sq["text"] != q["text"]:
+            print(f"  {q['id']}: no spec for this sheet, so it is still unmarked")
+            continue
+        q["right"], why = mark.judge(sq, q["reading"])
+        q["expected"] = sq["answer"]
+        known = why if why and why != mark.NEEDS_MODEL else None
+        q["diagnosis"], q["diagnosis_source"] = known, "spec" if known else None
+        q.pop("expected_stale", None)
+        done.append(q)
+        print(f"  {q['id']}: {q['reading']!r}, correct answer {q['expected']!r}: "
+              + ("right" if q["right"] else "wrong") + (f" ({known})" if known else ""))
+    need = [q["id"] for q in done if not q["right"] and not q["diagnosis"]]
+    if need:
+        print(f"  Needs a diagnosis: {', '.join(need)}. Read the working in {meta.parent}, then:\n"
+              f"  python3 record_paper.py {paper['sha1']}{WHO.flag} --diagnose '{{\"{need[0]}\": \"...\"}}'")
+    return done
 
 
 def pending(paper, every=False):
     return [q for q in paper.get("questions", [])
             if (every or q.get("needs_review")) and not q.get("confirmed")]
+
+
+def save(f, paper):
+    f.write_text(json.dumps(paper, indent=2, ensure_ascii=False))
+    print(f"  saved {f.name}", flush=True)
 
 
 def main():
@@ -34,7 +80,7 @@ def main():
         print(f"Nothing in {PAPERS}. Run prepare_inbox.py first.")
         return
 
-    total = 0
+    total, last = 0, None
     for f in files:
         paper = json.loads(f.read_text())
         todo = pending(paper, args.all)
@@ -44,6 +90,11 @@ def main():
                 print(f"{paper.get('paper')}: {len(todo)} to confirm")
             continue
         if not todo:
+            if unmarked(paper):
+                print(f"\n=== {paper.get('paper')}: marking answers already confirmed")
+                if mark_confirmed(paper):
+                    save(f, paper)
+                    last = f
             continue
         print(f"\n=== {paper.get('paper')} ({paper.get('route')}) ===")
         changed = False
@@ -67,23 +118,23 @@ def main():
                 continue
             if got:
                 q["reading"] = got
-                # The mark was computed from a reading that has just changed, so
-                # it is no longer evidence; drop it rather than leave it stale.
-                q["right"] = None
-                q["expected_stale"] = True
+                q["right"] = None               # marked again below, from the new reading
             q["confirmed"] = True
             q["needs_review"] = False
             changed = True
         if changed:
-            f.write_text(json.dumps(paper, indent=2, ensure_ascii=False))
-            print(f"\n  saved {f.name}")
+            mark_confirmed(paper)
+            save(f, paper)
+            last = f
 
     if args.list:
         print(f"\n{total} question(s) awaiting confirmation.")
-    elif total == 0:
+    elif total == 0 and not last:
         print("Nothing to confirm.")
-    print("\nIf you corrected any reading, re-mark it before trusting the record:")
-    print("  python3 mark.py <spec>.json '<readings json>'   (QR sheets)")
+    if last:
+        # Every card shows running totals, so all are redrawn, once.
+        print("\nRedrawing the review images (about a minute) ...", flush=True)
+        record_paper.write_card(last)
 
 
 if __name__ == "__main__":
