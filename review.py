@@ -12,9 +12,10 @@ that step, in the terminal until there is a web page.
 Enter = accept the shown reading, or type the correct one. `s` skips, `q` quits.
 """
 import argparse, json
-from pathlib import Path
 
-PAPERS = Path(__file__).parent / "cache" / "papers"
+import students
+
+PAPERS = students.current().papers
 
 
 def pending(paper, every=False):

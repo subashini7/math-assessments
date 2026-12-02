@@ -19,13 +19,10 @@ import argparse, json, sys
 from pathlib import Path
 
 import mark as marker
+import students
 
-HERE = Path(__file__).parent
-PAPERS = HERE / "cache" / "papers"
-PREP = HERE / "cache" / "prepared"
-
-
-TESTS = HERE / "tests"
+WHO = students.current()
+PAPERS, PREP, TESTS = WHO.papers, WHO.prepared, WHO.tests
 
 
 def find_spec(meta, override=None):
@@ -47,6 +44,12 @@ def find_spec(meta, override=None):
     if len(hits) > 1:
         raise SystemExit(f"{len(hits)} specs claim the payload {qr!r}: "
                          + ", ".join(str(h) for h in hits))
+    if not hits:
+        for other in students.everyone():
+            if other.dir != WHO.dir and any(json.loads(f.read_text()).get("qr_payload") == qr
+                                            for f in other.tests.rglob("Math_Practice_Test_*.json")):
+                raise SystemExit(f"This sheet is {other.name}'s, not {WHO.name}'s. Move the photo to "
+                                 f"{other.inbox} and run again with --student \"{other.name}\".")
     if not hits and "test=" in qr:
         # Some printed &v= sheets were generated into folders that were later
         # deleted. Say which specs exist for the letter rather than just failing.
@@ -182,8 +185,8 @@ def main():
               f"{'  ' + q['diagnosis'] if q['diagnosis'] else ''}")
     need = [q["id"] for q in wrong if not q["diagnosis"]]
     if need:
-        print(f"\nRead the working crops for {', '.join(need)} in cache/prepared/{args.sha1}/, then:")
-        print(f"  python3 record_paper.py {args.sha1} --diagnose '{{\"{need[0]}\": \"...\"}}'")
+        print(f"\nRead the working crops for {', '.join(need)} in {PREP / args.sha1}/, then:")
+        print(f"  python3 record_paper.py {args.sha1}{WHO.flag} --diagnose '{{\"{need[0]}\": \"...\"}}'")
     if args.unsure:
         print(f"\nheld out of the skill record as ambiguous: {', '.join(args.unsure)}")
     write_card(dest)

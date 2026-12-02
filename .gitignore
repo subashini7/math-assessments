@@ -5,6 +5,9 @@ __pycache__/
 # Working notes, not part of the published project.
 HANDOFF.md
 
+# Children's names, photos, marked papers, sheets and graphs. Never commit: the repo is public.
+students/
+
 # Photos of the child's work and everything derived from them.
 old_photos/
 inbox/

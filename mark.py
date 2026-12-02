@@ -10,9 +10,10 @@ UNITS = [
     (r"(cm2|cm\^?2|cm²|sqcm|squarecm|squarecentimet(er|re)s?)", "cm²"),
     (r"(m2|m\^?2|m²|sqm|squarem|squaremet(er|re)s?)", "m²"),
     (r"(in3|in\^?3|in³|cubicin(ch(es)?)?)", "in³"),
+    (r"(in2|in\^?2|in²|sqin(ch(es)?)?|squarein(ch(es)?)?)", "in²"),
     (r"(ft2|ft\^?2|ft²|sqft|square(ft|feet|foot))", "ft²"),
     (r"(feet|foot|ft)", "ft"),
-    (r"(inch(es)?|in)", "in"),
+    (r"(inch(es)?|in|[\"”″])", "in"),
     (r"(pages?)", "pages"),
     (r"(centimet(er|re)s?|cm)", "cm"),
     (r"(kilomet(er|re)s?|km)", "km"),
@@ -30,7 +31,7 @@ UNITS = [
     (r"y(ea)?rs?", "years"),
 ]
 # Spelling variants a spec may use for the same unit.
-UNIT_ALIASES = {"mile": "miles", "cup": "cups", "cm3": "cm³", "m2": "m²", "cm2": "cm²", "in3": "in³", "ft2": "ft²", "page": "pages",
+UNIT_ALIASES = {"mile": "miles", "cup": "cups", "cm3": "cm³", "m2": "m²", "cm2": "cm²", "in3": "in³", "in2": "in²", "ft2": "ft²", "page": "pages",
                 # A spec may name a unit in the singular or abbreviated; parse()
                 # always reports the plural form, and without these the question
                 # fails its own answer key.
@@ -155,6 +156,9 @@ def _named(s):
     return m.group(1) if m else None
 
 
+_CLOCK = re.compile(r"\s*(\d{1,2})\s*:\s*(\d\d)\s*(?:([aApP])\.?\s*[mM]\.?)?\s*")
+
+
 def same(a, b, units=True):
     """Is reading `a` the same answer as `b` (an accepted or known-wrong form)?
 
@@ -179,6 +183,13 @@ def same(a, b, units=True):
     if _LETTER_LIST.fullmatch(str(b)):
         # "Which shapes ...? Write the letters": order and separators do not matter.
         return _letters(a) is not None and _letters(a) == _letters(b)
+    if m := _CLOCK.fullmatch(str(b)):
+        # "3:47 pm" and "03:47" are 3:47; am/pm only counts if the answer has it.
+        n = _CLOCK.fullmatch(str(a))
+        return bool(n) and (int(n[1]), n[2]) == (int(m[1]), m[2]) and (
+            not m[3] or (n[3] or "").lower() == m[3].lower())
+    if "×" in str(b) and "x" not in str(b).lower():
+        a = re.sub(r"[xX]", "×", str(a))                # a times sign written as a letter x
     pair = _is_pair(b)
     (ka, ua), (kb, ub) = parse(a, pair), parse(b, pair)
     if ka[0] != kb[0]: return False
@@ -206,6 +217,10 @@ def judge(q, r):
         # A label the question never asked for ("9 blocks", "13°") does not change
         # a plain-number answer.
         m = re.fullmatch(r"\s*([-+–−]?\s*[\d.,/ ]*\d)\s*(?:°|[A-Za-z]+[\d²³]?\.?)\s*", str(r))
+        if not m and "volume" not in q.get("text", "").lower():
+            # "12 square units" for an area. A real unit ("6 sq ft" for a volume) is
+            # not a label: it can be the mistake itself.
+            m = re.fullmatch(r"\s*(\d+)\s*(?:sq|square)\.?\s*units?\.?\s*", str(r), re.I)
         if m:
             ok = any(same(m[1], a, units=False) for a in q["accept"])
     if not ok and "°" in str(r):

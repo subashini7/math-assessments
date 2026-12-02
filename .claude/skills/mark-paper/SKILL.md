@@ -1,6 +1,6 @@
 ---
 name: mark-paper
-description: Mark a photo of a completed math practice sheet dropped in math-assessments/inbox/. Reads the answers, marks them against the spec, diagnoses the wrong ones from the child's working, and updates the per-component skill record. Use whenever a new picture is added to the inbox, or when asked to mark, grade or score a paper or test.
+description: Mark a photo of a completed math practice sheet dropped in a student's inbox (math-assessments/students/<name>/inbox/). Reads the answers, marks them against the spec, diagnoses the wrong ones from the child's working, and updates the per-component skill record. Use whenever a new picture is added to the inbox, or when asked to mark, grade or score a paper or test.
 ---
 
 # Mark a paper from the inbox
@@ -11,10 +11,22 @@ Work in `math-assessments/`, with the project venv `.venv/bin/python` as `$V`
 No model or API key is involved. Alignment and cropping are OpenCV; marking is
 arithmetic against the test spec; **you** do the reading, from the cropped images.
 
+## 0. Whose paper is it?
+
+`$V students.py` lists the students. Every command below takes `--student NAME`; it
+can be left out only when there is one student. If there are several and the
+request does not say which, look for new photos in each `students/<name>/inbox/`,
+and ask if that does not settle it. Paths below such as `cache/prepared/` and
+`tests/` are inside that student's folder.
+
+If `prepare_inbox.py` says a sheet belongs to another student, the photo is in the
+wrong inbox. Move it to the one it names and run again for that student. Never get
+round it with `--spec`: the marks would go into the wrong child's record.
+
 ## 1. Prepare
 
 ```
-$V prepare_inbox.py
+$V prepare_inbox.py --student NAME
 ```
 
 It hashes each new photo, finds the orientation itself, decodes the QR and crops
@@ -57,13 +69,13 @@ Before recording, **magnify anything ambiguous** rather than guessing:
 ```
 $V -c "
 import cv2
-im=cv2.imread('cache/prepared/<sha1>/C5.png')
+im=cv2.imread('students/<name>/cache/prepared/<sha1>/C5.png')
 cv2.imwrite('/tmp/zoom.png', cv2.resize(im,None,fx=3,fy=3,interpolation=cv2.INTER_CUBIC))"
 ```
 
 Known traps on these papers, all of which have actually occurred:
 
-- **This child writes decimal points as commas.** `3,75` is 3.75, not 375.
+- **The first student writes decimal points as commas.** `3,75` is 3.75, not 375.
   Checking the working settles it.
 - `$0.9` and `$0.a` look identical in the answer box. The **working crop**
   resolves it — the child's own working ended `= 0.9`.
@@ -74,12 +86,12 @@ Known traps on these papers, all of which have actually occurred:
 ## 3. Record and mark
 
 ```
-$V record_paper.py <sha1> --readings '{"C1":"18","C2":"0.4", ...}'
+$V record_paper.py <sha1> --student NAME --readings '{"C1":"18","C2":"0.4", ...}'
 ```
 
 The spec supplies the correct answers, accepted forms, unit rules, standards and
 known wrong answers, so marking is pure code. For a paper whose QR did not
-decode, pass `--spec tests/Math_Practice_Test_<X>.json`. For letters A–J the
+decode, pass `--spec students/<name>/tests/Math_Practice_Test_<X>.json`. For letters A–J the
 specs are under `tests/legacy/v<N>/`. Pick one whose questions match the photo;
 the version printed in the sheet's footer says which.
 
@@ -92,7 +104,7 @@ Anything printed as `NEEDS A DIAGNOSIS` has no stored explanation. Read its
 working crop (`<id>_working.png`) and write what the page shows:
 
 ```
-$V record_paper.py <sha1> --spec <spec> --diagnose '{"C1":"..."}'
+$V record_paper.py <sha1> --student NAME --spec <spec> --diagnose '{"C1":"..."}'
 ```
 
 **Check the code's diagnoses too, do not just accept them.** They are matched on
@@ -117,7 +129,7 @@ changed — diagnoses only survive when the reading is unchanged.
 ## 5. Report and update the record
 
 ```
-$V skills.py
+$V skills.py --student NAME
 ```
 
 This rewrites `cache/graph.txt`, `cache/graph.svg` and `cache/graph_by_grade.svg`.

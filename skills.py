@@ -1,13 +1,14 @@
 """Accumulate a per-skill record across papers, and pick what to test next.
 
-Reads every paper in `cache/papers/`, aggregates by CCSS standard, and plans the
-next sheet from four shares: retest what went wrong (walking back to
-prerequisites on repeated failure), cover standards never asked (grade 5, then
-grade 6), offer higher-grade standards whose foundations are mastered, and bring
-back skills already answered right on a spaced schedule.
+Reads every paper the student has had marked, aggregates by CCSS standard, and
+plans the next sheet from four shares: retest what went wrong (walking back to
+prerequisites on repeated failure), cover standards never asked (the student's
+grade, then the next), offer next-grade standards whose foundations are mastered,
+and bring back skills already answered right on a spaced schedule.
 
-    python3 skills.py                 # show the record and what comes next
+    python3 skills.py --student Maya  # show the record and what comes next
     python3 skills.py --json          # machine-readable, for the generator
+    python3 skills.py --plan --grade 3   # a sheet from one grade only
 """
 import argparse, json, sys
 from collections import defaultdict
@@ -15,21 +16,25 @@ from pathlib import Path
 
 import graph as kgraph
 import prereq
+import students
 
 HERE = Path(__file__).parent
-PAPERS = HERE / "cache" / "papers"
+WHO = students.current()
+PAPERS = WHO.papers
 
-# The child works at roughly grade 6-7. Prerequisites further back than this are
-# reported but not put on a test: a 10-year-old handed grade-3 work learns the
-# wrong lesson about themselves.
-WORKING_GRADE = 7
+# A student's sheets reach up to about two grades above their own. Prerequisites
+# further back than MAX_GRADES_BACK from there are reported but not put on a test: a
+# 10-year-old handed grade-3 work learns the wrong lesson about themselves.
+# High school standards carry no grade, so only their grade 7-8 foundations are limited.
+_LEVEL = 0 if WHO.grade == "K" else int(WHO.grade) if WHO.grade.isdigit() else 8
+WORKING_GRADE = _LEVEL + 2
 MAX_GRADES_BACK = 2
 # ...but a fixed floor fights the whole point of walking back. If a grade-5
 # standard is itself failing, its grade-4 prerequisites are exactly what needs
 # testing - refusing to go there would leave the real gap unexamined. So the
 # floor drops one grade below the lowest standard that is actually weak, and
 # stops there.
-ABSOLUTE_FLOOR = 3
+ABSOLUTE_FLOOR = min(3, max(1, _LEVEL - 2))
 
 
 def grade_floor(rec):
@@ -229,12 +234,14 @@ def coverage(rec, grade="5"):
     import json as _json
     if not SYLLABUS.exists():
         return None
-    roster = _json.loads(SYLLABUS.read_text())["grades"].get(grade, {})
+    syl = _json.loads(SYLLABUS.read_text())
+    roster = rosters(syl).get(grade, {})
+    parent = parent_of(syl)
     rows = []
     for code, desc in sorted(roster.items()):
-        r = rec.get(code)
+        r = rec.get(code) or rec.get(parent.get(code))
         n = (r["right"] + r["wrong"]) if r else 0
-        rows.append({"standard": code, "domain": code.split(".")[1],
+        rows.append({"standard": code, "domain": domain_of(code),
                      "description": desc, "n": n,
                      "status": status(r) if r else "never asked",
                      "unasked": list((r or {}).get("unasked", {}).values())})
@@ -244,6 +251,21 @@ def coverage(rec, grade="5"):
 def load_syllabus():
     import json as _json
     return _json.loads(SYLLABUS.read_text()) if SYLLABUS.exists() else None
+
+
+def domain_of(code):
+    """NF in 5.NF.B.5.a; HSA-SSE in HSA-SSE.A.1 (high school codes lead with it);
+    CALC in CALC-1.0 (Calculus and AP Statistics have no domains)."""
+    if code.startswith(("CALC-", "APSTAT-")):
+        return code.split("-")[0]
+    parts = code.split(".")
+    return parts[0] if code.startswith("HS") else (parts[1] if len(parts) > 1 else "")
+
+
+def parent_of(syl):
+    """{part: parent} from the syllabus, so a parent tested under its own code on an
+    older sheet (5.NF.B.5) still counts as asked for its parts (5.NF.B.5.a, .b)."""
+    return {p: parent for parent, ps in (syl or {}).get("parts", {}).items() for p in ps}
 
 
 # A sheet entirely of failures re-tests known gaps and discovers nothing; one
@@ -257,19 +279,61 @@ QUOTA = {"failure": 4, "coverage": 3, "readiness": 1, "review": 2}
 REVIEW_AFTER_DAYS = (2, 7, 21, 60)
 
 
-def plan_tests(rec, comp=None, base_grade="5", n=10, quota=None, coverage_grades=("5", "6"),
-               today=None):
+def grade_key(code):
+    """The roster a code belongs to: "K", "5", "HS", "Calculus"."""
+    if code.startswith(("CALC-", "APSTAT-")):
+        return "Calculus" if code.startswith("CALC-") else "AP Statistics"
+    g = prereq.grade_of(code)
+    return str(g) if g is not None else "HS" if code.startswith("HS") else code.split(".")[0]
+
+
+def rosters(syl):
+    """{level: {code: description}}: the grades, and each high school course."""
+    hs = syl["grades"]["HS"]
+    return {**syl["grades"], **{c: {k: hs[k] for k in codes} for c, codes in syl["hs_courses"].items()}}
+
+
+def unlocks_for(syl, grade):
+    """{standard in `grade`: [next-grade standards that rest on it]}.
+
+    Grade 5 has a hand-checked map in the syllabus. The others come straight from
+    the Coherence Map, with a standard that has lettered parts counted as its parts,
+    because the parts are what gets asked.
+    """
+    if grade == "5":
+        return syl.get("unlocks", {})
+    after, parts, out = students.NEXT[grade], syl.get("parts", {}), {}
+    if not after:
+        return out
+    roster = rosters(syl)
+    cache = prereq.load_cache()["standards"]
+    for code in roster[after]:
+        if code in roster[grade]:
+            continue                        # courses overlap; it is already being covered
+        for p in cache.get(code, {}).get("prereqs", []):
+            for leaf in parts.get(p, [p]):
+                # One that no sheet can ask can never be mastered, so it must not block.
+                if leaf in roster[grade] and leaf not in syl.get("needs_diagram", {}):
+                    out.setdefault(leaf, []).append(code)
+    return out
+
+
+def plan_tests(rec, comp=None, base_grade=None, n=10, quota=None, coverage_grades=None,
+               today=None, only_grade=None):
     """What the next sheet should ask, weighing all three reasons at once.
 
     FAILURE   something is known to be wrong - retest it, and if it has failed
               twice, test what it rests on.
     COVERAGE  a standard in the grade roster that has never been asked about.
-              Work bottom-up: grade 5 first, so gaps are found before they are
-              inherited.
-    READINESS a higher-grade standard whose grade-5 foundations are mastered.
+              Work bottom-up: the student's grade first, then the next, so gaps
+              are found before they are inherited.
+    READINESS a higher-grade standard whose foundations are mastered.
               Testing one whose foundations are still shaky measures the
               foundation, not the new skill, so it is held back and the reason
               recorded.
+
+    With `only_grade` the sheet stays inside that grade: its own failures, gaps and
+    reviews, and nothing from the grades above or below.
 
     Returns the picks in priority order plus the blocked list, because "why is
     this NOT on the test" is as useful to a parent as what is.
@@ -279,18 +343,45 @@ def plan_tests(rec, comp=None, base_grade="5", n=10, quota=None, coverage_grades
         return None
     quota = dict(quota or QUOTA)
     used = {k: 0 for k in quota}
-    roster = syl["grades"]
-    unlocks = syl.get("unlocks", {})
+    roster = rosters(syl)
+    parent = parent_of(syl)
+    base_grade = base_grade or WHO.grade
+    coverage_grades = coverage_grades or tuple(g for g in (base_grade, students.NEXT[base_grade]) if g)
+    unlocks = unlocks_for(syl, base_grade)
     no_sheet = syl.get("needs_diagram", {})
     picks, seen, blocked = [], set(), []
 
+    def members(g):
+        """A level's standards, and the parents older sheets may have asked them under."""
+        return set(roster[g]) | {parent[c] for c in roster[g] if c in parent}
+
+    def level_of(code):
+        """The level being planned that has this code; otherwise the one it belongs to."""
+        return next((g for g in coverage_grades if code in members(g)), None) or grade_key(code)
+
+    # Which part of a never-asked standard to aim at. Left off for the grades the
+    # shared skill keys in sheetlib.py already cover.
+    show_parts = {g for g in students.GRADES if g not in ("5", "6", "7")}
+    inside = None
+    if only_grade:
+        base_grade, coverage_grades, unlocks = only_grade, (only_grade,), {}
+        inside = members(only_grade)
+        rec = {c: r for c, r in rec.items() if c in inside}
+        show_parts.add(only_grade)
+
     def mastered(code):
         r = rec.get(code)
-        return bool(r) and status(r) == "mastered"
+        if r:
+            return status(r) == "mastered"
+        # A parent nobody is asked directly any more (5.NF.B.4) goes by its parts.
+        ps = [p for p in syl.get("parts", {}).get(code, []) if p not in no_sheet]
+        return bool(ps) and all(p in rec and status(rec[p]) == "mastered" for p in ps)
 
     def add(code, why, source, grade):
         bucket = "failure" if source.startswith("failure") else source
         if code in seen or len(picks) >= n or used.get(bucket, 0) >= quota.get(bucket, n):
+            return
+        if inside is not None and code not in inside:
             return
         seen.add(code)
         used[bucket] = used.get(bucket, 0) + 1
@@ -304,7 +395,8 @@ def plan_tests(rec, comp=None, base_grade="5", n=10, quota=None, coverage_grades
                       "description": (roster.get(grade) or {}).get(code)
                                      or prereq.describe(code),
                       "focus": [name for _, name in parts] or None,
-                      "unasked": sorted((rec.get(code) or {}).get("unasked", {}).values())})
+                      "unasked": sorted((rec[code].get("unasked", {}) if code in rec else
+                                         prereq.sheet_components(code) if (grade_key(code) in show_parts) else {}).values())})
 
     def coverage_candidates():
         """(code, grade) never asked and askable on a sheet, lowest grade first.
@@ -316,11 +408,11 @@ def plan_tests(rec, comp=None, base_grade="5", n=10, quota=None, coverage_grades
             # expressions questions in a row while the other domains wait.
             by_domain = {}
             for code in sorted(roster.get(g) or {}):
-                by_domain.setdefault(code.split(".")[1], []).append(code)
+                by_domain.setdefault(domain_of(code), []).append(code)
             order = [c for tier in __import__("itertools").zip_longest(*by_domain.values())
                      for c in tier if c]
             for code in order:
-                if code in rec or code in no_sheet:
+                if code in rec or parent.get(code) in rec or code in no_sheet:
                     continue
                 if g != base_grade:
                     foundations = [l for l, hs in unlocks.items() if code in hs]
@@ -334,7 +426,7 @@ def plan_tests(rec, comp=None, base_grade="5", n=10, quota=None, coverage_grades
         Same readiness gate as coverage_candidates."""
         for g in coverage_grades:
             for code in sorted(c for c in rec if rec[c].get("unasked")
-                               and str(prereq.grade_of(c)) == g and c not in no_sheet):
+                               and c in members(g) and c not in no_sheet):
                 foundations = [l for l, hs in unlocks.items() if code in hs]
                 if g == base_grade or all(mastered(f) for f in foundations):
                     yield code, g
@@ -359,14 +451,14 @@ def plan_tests(rec, comp=None, base_grade="5", n=10, quota=None, coverage_grades
         st = status(r)
         if st not in ("weak", "shaky"):
             continue
-        g = str(prereq.grade_of(code) or "")
+        g = level_of(code)
         add(code, f"wrong {r['wrong']} of {r['right'] + r['wrong']}", "failure", g)
         if st == "weak":
             try:
                 for p in prereq.prerequisites(code)[0]:
                     if not mastered(p):
                         add(p, f"{code} has failed twice and rests on this", "failure-prereq",
-                            str(prereq.grade_of(p) or ""))
+                            level_of(p))
             except RuntimeError:
                 pass
 
@@ -381,7 +473,7 @@ def plan_tests(rec, comp=None, base_grade="5", n=10, quota=None, coverage_grades
     # 3. READINESS: higher grades, gated on their grade-5 foundations.
     for lower, higher in sorted(unlocks.items()):
         for code in higher:
-            g = str(prereq.grade_of(code) or "")
+            g = level_of(code)
             # Readiness is for first asks. Anything already answered comes back
             # through failure (if last wrong) or review (on its schedule).
             if g == base_grade or code in seen or code in no_sheet or code in rec:
@@ -397,7 +489,7 @@ def plan_tests(rec, comp=None, base_grade="5", n=10, quota=None, coverage_grades
     # 4. REVIEW: skills last answered right, brought back once their gap is up,
     #    most overdue first. Failures above already cover anything last wrong.
     for code, why in due_for_review():
-        add(code, why, "review", str(prereq.grade_of(code) or ""))
+        add(code, why, "review", level_of(code))
     # one entry per blocked standard, listing everything it waits on
     # If a bucket could not fill its share (say nothing is ready yet), let the
     # others use the remainder instead of printing a short sheet.
@@ -407,21 +499,25 @@ def plan_tests(rec, comp=None, base_grade="5", n=10, quota=None, coverage_grades
         for code, r in sorted(rec.items(), key=lambda kv: -kv[1]["wrong"]):
             if status(r) in ("weak", "shaky"):
                 add(code, f"wrong {r['wrong']} of {r['right'] + r['wrong']}", "failure",
-                    str(prereq.grade_of(code) or ""))
+                    level_of(code))
         for code, g in coverage_candidates():
             add(code, f"in the grade {g} roster, never asked", "coverage", g)
         for code, g in gap_candidates():
             add(code, "asked, but parts of it never have been", "coverage", g)
         for code, why in due_for_review():
-            add(code, why, "review", str(prereq.grade_of(code) or ""))
+            add(code, why, "review", level_of(code))
 
     seen_b = {}
     for b in blocked:
         seen_b.setdefault(b["standard"], b)
     off_sheet = [{"standard": c, "why": w} for c, w in sorted(no_sheet.items())
-                 if c not in rec and c.split(".")[0] in coverage_grades]
+                 if c not in rec and any(c in roster[g] for g in coverage_grades)]
     return {"picks": picks, "blocked": sorted(seen_b.values(), key=lambda b: b["standard"]),
             "mix": used, "off_sheet": off_sheet}
+
+
+def tag(grade):
+    return f"G{grade}" if grade in ("K",) or grade.isdigit() else grade
 
 
 def deal(picks, sheets):
@@ -485,8 +581,11 @@ def main():
                     help="with --plan: plan a batch of this many sheets and deal it across them")
     ap.add_argument("--plan", action="store_true",
                     help="what the next sheet should ask, weighing failure, coverage and readiness")
-    ap.add_argument("--coverage", metavar="GRADE", nargs="?", const="5",
-                    help="show how much of a whole grade has been tested (default 5)")
+    ap.add_argument("--grade", metavar="GRADE", type=students.level_arg,
+                    help="with --plan: a one-off sheet that stays inside this grade. Without it "
+                         "the plan works from the student's own grade")
+    ap.add_argument("--coverage", metavar="GRADE", nargs="?", const=WHO.grade, type=students.level_arg,
+                    help="show how much of a whole grade has been tested (default: the student's grade)")
     ap.add_argument("--expand", action="store_true",
                     help="fetch and cache prerequisites for weak standards that have none, so "
                          "the graph can keep going down to the basics (needs "
@@ -503,17 +602,19 @@ def main():
         comp = component_record(papers)
         k = args.sheets
         quota = {b: q * k for b, q in QUOTA.items()}
-        out = plan_tests(rec, comp, n=10 * k, quota=quota)
+        out = plan_tests(rec, comp, n=10 * k, quota=quota, only_grade=args.grade)
         if out is None:
             sys.exit("No cache/syllabus.json.")
         head = "NEXT SHEET — 10 questions" if k == 1 else f"NEXT {k} SHEETS — {10 * k} questions, no standard repeated"
+        print(f"{WHO.name}, {students.show_level(WHO.grade)}"
+              + (f" (sheet kept to {students.show_level(args.grade)})" if args.grade else ""))
         print(head + "\n")
         print(f"mix: {out['mix']}  (quota {quota})\n")
         for si, sheet in enumerate(deal(out["picks"], k), 1):
             if k > 1:
                 print(f"--- sheet {si} ---")
             for i, p in enumerate(sheet, 1):
-                print(f"{i:>2}. {p['standard']:<12} G{p['grade']}  [{p['reason']}]  {p['why']}")
+                print(f"{i:>2}. {p['standard']:<12} {tag(p['grade'])}  [{p['reason']}]  {p['why']}")
                 if p.get("description"):
                     print(f"    {p['description'][:92]}")
                 if p.get("focus"):
@@ -529,14 +630,14 @@ def main():
         if out["blocked"]:
             print(f"\nHeld back until their foundations are mastered ({len(out['blocked'])}):")
             for b in out["blocked"]:
-                print(f"  {b['standard']:<12} G{b['grade']}  waiting on {', '.join(b['waiting_on'])}")
+                print(f"  {b['standard']:<12} {tag(b['grade'])}  waiting on {', '.join(b['waiting_on'])}")
         return
     if args.coverage:
         rows = coverage(rec, args.coverage)
         if rows is None:
             sys.exit("No cache/syllabus.json; nothing to compare against.")
         done = [r for r in rows if r["n"]]
-        print(f"GRADE {args.coverage} COVERAGE: {len(done)} of {len(rows)} standards tested\n")
+        print(f"{students.show_level(args.coverage).upper()} COVERAGE: {len(done)} of {len(rows)} standards tested\n")
         last = None
         for r in rows:
             if r["domain"] != last:
@@ -562,9 +663,14 @@ def main():
                          indent=2, ensure_ascii=False))
         return
 
-    print(f"{len(papers)} paper(s) in cache/papers/\n")
+    print(f"{WHO.name}, {students.show_level(WHO.grade)}: {len(papers)} paper(s) marked\n")
+    out = WHO.cache
+    out.mkdir(parents=True, exist_ok=True)
     if not rec:
-        print("No questions with a standard yet. Drop images in inbox/ and run prepare_inbox.py.")
+        # Nothing to rank yet, but the grade ahead can already be seen.
+        (out / "graph_by_grade.svg").write_text(kgraph.to_svg_by_grade(rec, comp, grades=(WHO.grade,)))
+        print(f"Nothing marked yet. The grade's standards: {out / 'graph_by_grade.svg'}"
+              f"\nDrop photos of finished sheets in {WHO.inbox} and run prepare_inbox.py{WHO.flag}.")
         return
     print(f"{'standard':<14} {'status':<9} {'right':>5} {'wrong':>5} {'unsure':>6}  skill")
     for code in sorted(rec, key=lambda c: (status(rec[c]) != "weak", c)):
@@ -596,11 +702,9 @@ def main():
         print(text)
         # Keep the latest graph on disk, so it can be looked at without re-running
         # and so two runs can be compared as the record grows.
-        out = HERE / "cache"
-        out.mkdir(parents=True, exist_ok=True)
         (out / "graph.txt").write_text(text)
         (out / "graph.svg").write_text(kgraph.to_svg(rec, comp))
-        (out / "graph_by_grade.svg").write_text(kgraph.to_svg_by_grade(rec, comp))
+        (out / "graph_by_grade.svg").write_text(kgraph.to_svg_by_grade(rec, comp, grades=(WHO.grade,)))
         print(f"\nSaved: {out/'graph.txt'}   the text above"
               f"\n       {out/'graph.svg'}   dependency view, wide"
               f"\n       {out/'graph_by_grade.svg'}   by grade, no edges - fits a screen")

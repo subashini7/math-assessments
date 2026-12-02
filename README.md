@@ -18,9 +18,9 @@ flowchart LR
 
 | Step | Who does it | In Claude Code, say… | Or run by hand |
 |---|---|---|---|
-| **1. Plan** the next sheet | `skills.py` picks the standards; Claude writes the questions | "make the next test" | `python3 skills.py --plan`, then add the questions to `make_tests.py` |
+| **1. Plan** the next sheet | `skills.py` picks the standards; Claude writes the questions | "make the next test" | `python3 skills.py --plan`, then add the questions to the student's `sheets.py` |
 | **2. Print** it | `make_tests.py` writes the PDF; the child works on page 1 | (part of step 1) | `python3 make_tests.py` |
-| **3. Photograph** the finished paper | You, then drop the photo in `inbox/` | — | — |
+| **3. Photograph** the finished paper | You, then drop the photo in the student's `inbox/` | — | — |
 | **4. Mark & record** | OpenCV crops the answers, Claude reads them, `record_paper.py` marks against the spec | "mark the paper in the inbox" | see [step 4](#4-mark-and-record) |
 
 The scripts call no model and need no API key. Alignment and cropping are
@@ -28,7 +28,7 @@ OpenCV, marking is arithmetic against the spec, and the reading is done by
 Claude in chat. The two chat phrases trigger the skills in `.claude/skills/`:
 `new-assessment` for steps 1–2 and `mark-paper` for step 4.
 
-**Jump to:** [Getting started](#getting-started) ·
+**Jump to:** [Getting started](#getting-started) · [Students](#students) ·
 [How the next test is chosen](#choosing-the-next-test) ·
 [How sure the record is](#how-sure-the-record-is) ·
 [The skill graph](#seeing-the-graph) ·
@@ -49,13 +49,13 @@ python3 skills.py --plan --sheets 3   # a batch of up to 3 sheets
 The plan mixes four kinds of question: skills answered **wrong** before, roster
 standards **never asked**, harder standards whose foundations are now
 **mastered**, and spaced **review** of skills answered right. It also lists what
-it is holding back and why. The questions are then written into `make_tests.py`
+it is holding back and why. The questions are then written into the student's `sheets.py`
 under a new letter. → [How the next test is chosen](#choosing-the-next-test)
 
 ### 2. Print
 
 ```
-python3 make_tests.py                 # new sheets into tests/: PDF + JSON spec each
+python3 make_tests.py                 # new sheets into the student's tests/: PDF + JSON spec each
 python3 make_tests.py --refresh       # also update existing specs (printed page unchanged)
 ```
 
@@ -68,7 +68,7 @@ code, and a sheet that may already be printed is never changed.
 ### 3. Photograph
 
 Take a phone photo of the finished paper, with all four corners in frame, and
-drop it in `inbox/`. → [Photo tips](#dropping-in-a-photo)
+drop it in the student's `inbox/`. → [Photo tips](#dropping-in-a-photo)
 
 ### 4. Mark and record
 
@@ -113,19 +113,36 @@ The record then feeds the next plan, and the loop starts again.
 
 ### Scope
 
-Grades 5–7, Common Core (California) standards. The curriculum data shipped in
-`cache/` covers:
+Common Core (California) standards. The curriculum data shipped in `cache/`
+covers K–12, all from the Learning Commons knowledge graph:
 
-- **Grades 5 and 6** — the complete rosters, 26 and 40 standards.
-- **Grade 7** — only the 8 standards reachable from grade 5 through the
-  Coherence Map, not the full roster.
-- **Components** — every standard in all three rosters.
-- **Prerequisites** — cached for the standards tested so far, reaching back to
-  grade 4. `skills.py --expand` fetches deeper ones, never below grade 3.
+- **Rosters** — every grade K–8 complete, plus high school (`HS`, 192
+  standards; `hs_courses` maps Algebra I, Geometry, Algebra II and Mathematics
+  I–III to theirs). Every grade lists the same level of detail: the leaf
+  standard. A standard with lettered parts is listed as its parts
+  (`5.NF.B.5.a`, `5.NF.B.5.b`), since that is where the Coherence Map attaches
+  prerequisites; a parent tested under its own code on an older sheet still
+  counts for its parts. Calculus (34) and AP Statistics
+  (19) are rosters of their own, coded `CALC-1.0` and `APSTAT-1.0`; the prefixes
+  are ours, because California numbers both 1.0, 2.0 and so on. The Mathematical
+  Practices are not included.
+- **Components** — every roster standard except Calculus and AP Statistics,
+  which have none in the export.
+- **Prerequisites** — every roster standard, from the Coherence Map, which does
+  not cover Calculus or AP Statistics.
 
-The question templates in `make_tests.py` cover grades 5–7. Another grade
-needs its roster in `cache/syllabus.json`, its components and prerequisites
-fetched into the cache, and question templates.
+`python3 sync_learning_commons.py --download DIR` rebuilds all three from the
+public bulk export, which needs no API key. It adds what is missing and never
+replaces a cached entry.
+
+A sheet can be planned for any level: K–8, Mathematics I–III, Algebra I, Geometry,
+Algebra II, Calculus or AP Statistics. Every level has been checked for what a
+written answer cannot show: drawing, proofs and explanations, speaking or handling
+objects, and software. Whole standards are in `needs_diagram`, single parts in
+`not_on_sheet`, and the planner leaves both out.
+
+`sheetlib.py` and `pictures.py` draw the pictures each level needs, from groups of
+objects to count up to graphs of functions, scatter plots and circle diagrams.
 
 ### Requirements
 
@@ -133,9 +150,10 @@ fetched into the cache, and question templates.
   in `.claude/skills/` run the loop from chat.
 - **Learning Commons access:** the Learning Commons connector in Claude, or a
   free API key from https://platform.learningcommons.org in
-  `LEARNING_COMMONS_API_KEY`. The shipped cache covers grades 5–7 as described
-  above. Anything beyond it needs one of the two: a prerequisite that is not
-  cached, `skills.py --expand`, `verify_graph.py --refetch`, or a new grade.
+  `LEARNING_COMMONS_API_KEY`. The shipped cache covers K–12 as described
+  above, and `sync_learning_commons.py` refreshes it with neither. The key or
+  connector is needed only for `skills.py --expand` past the cache and
+  `verify_graph.py --refetch`.
   The scripts themselves use only the API key; with the connector instead,
   Claude fetches in chat and writes the result into `cache/`. Without either,
   a lookup that misses the cache stops with an error rather than guessing.
@@ -148,8 +166,35 @@ Python 3, in a virtualenv inside this folder:
     .venv/bin/pip install -r requirements.txt
 
 The commands in this README write `python3` for short; use `.venv/bin/python`, or
-activate the venv first. Run everything from this folder: `make_tests.py`
-writes to `tests/` relative to the working directory.
+activate the venv first.
+
+### Students
+
+The code and the curriculum data are shared. Each student has a folder of their
+own with their sheets, photos, marked papers and graphs:
+
+    python3 students.py add Maya --grade 3      # new student
+    python3 students.py                         # list them
+    python3 students.py grade Maya 4            # move up a grade
+    python3 students.py rename Maya "Maya R"
+    python3 students.py add Sam --grade "Math 1"   # high school goes by course
+
+Then add `--student Maya` to any command in this README, or say "make the next
+test for Maya". With one student it can be left out. With several it must be
+given: nothing guesses whose record a paper belongs to.
+
+The student's grade sets the plan: that grade first, then the next one as its
+foundations are mastered. High school standards have no grades, so a high school
+student is on a course: Mathematics I → II → III, or Algebra I → Geometry →
+Algebra II. Grade 8 leads into Mathematics I. `--plan --grade 3` makes a one-off sheet kept inside
+another grade, without changing the student's own.
+
+Sheets for students added this way print the name under the title, and the name
+is part of the QR fingerprint. Every student's letters start at A, and a photo
+dropped in the wrong inbox is refused with the name of the student it belongs to.
+
+`students/` is git-ignored, because it holds names and children's work. Back it
+up some other way.
 
 ## How it decides
 
@@ -165,9 +210,9 @@ out (4 / 3 / 1 / 2 of ten questions; unused slots go to the others):
 - **Failure** — something is known to be wrong. Retest it, and if it has failed
   twice, test what it rests on.
 - **Coverage** — a standard in the grade roster nobody has been asked about.
-  Grade 5 first, so gaps are found before they are inherited. Then standards
+  The student's own grade first, so gaps are found before they are inherited. Then standards
   already asked with components never asked, which the plan names.
-- **Readiness** — a grade 6 or 7 standard whose grade-5 foundations are
+- **Readiness** — a standard from the next grade whose foundations are
   mastered. One whose foundations are still shaky is held back, and the plan
   prints what it is waiting on, because "why is this *not* on the test" is as
   useful as what is.
@@ -179,8 +224,8 @@ Without the quota the sheet fills entirely with failures: known gaps get
 re-tested and nothing new is ever discovered.
 
 The plan names standards; the questions themselves are written into
-`make_tests.py` under a new letter, using its question templates, so every
-answer is still computed and checked in code.
+`students/<name>/sheets.py` under a new letter, using the helpers in
+`sheetlib.py`, so every answer is still computed and checked in code.
 
 `cache/syllabus.json` holds the rosters (see [Scope](#scope)). It also marks the
 standards that **cannot** be asked on a ten-box sheet — line plots,
@@ -255,7 +300,7 @@ one grade below the lowest standard that is actually weak, never past grade 3.
 
 ### Seeing the graph
 
-`python3 skills.py` prints it and saves three forms in `cache/`:
+`python3 skills.py` prints it and saves three forms in the student's `cache/`:
 
 | | |
 |---|---|
@@ -292,13 +337,13 @@ as *Graphviz Interactive Preview*.
 
 ### Dropping in a photo
 
-A photo of a finished paper: .jpg, .jpeg, .png or .webp, in `inbox/`. Each image
+A photo of a finished paper: .jpg, .jpeg, .png or .webp, in `students/<name>/inbox/`. Each image
 is keyed by its SHA-1, so a photo that has already been recorded is skipped;
 `prepare_inbox.py --force` redoes one.
 
 EXIF covers the orientation of most phone photos. Webcam shots are mirrored and
 have to be told so, for the whole batch with `--transform mirror,ccw`, or per
-file in `inbox/orientation.json`, matched against any part of the filename:
+file in that inbox's `orientation.json`, matched against any part of the filename:
 
     {"3.51": "mirror,ccw", "12.36": "mirror,cw"}
 
@@ -327,7 +372,10 @@ answer in that column onto the wrong question.
 
 | | |
 |---|---|
-| `make_tests.py` | Writes each new sheet once into `tests/`, with a QR payload fingerprinted on what page 1 prints; refuses to change a sheet that may be printed. Every answer and predictable wrong answer is computed in code, so a question the code cannot verify is rejected. Writes the PDF and the JSON spec. |
+| `students.py` | Adds, lists and renames students, and tells every other script whose files to use. |
+| `sheetlib.py` | Shared by all sheets: skill keys, question helpers, page layout and the first pictures. |
+| `pictures.py` | The other pictures, K to high school, each with a helper that works out its answer. |
+| `make_tests.py` | Writes each of a student's new sheets once into their `tests/`, with a QR payload fingerprinted on what page 1 prints; refuses to change a sheet that may be printed. Every answer and predictable wrong answer is computed in code, so a question the code cannot verify is rejected. Writes the PDF and the JSON spec. |
 | `prepare_inbox.py` | Photo → upright page → QR → cropped answer and working regions. Pure OpenCV. |
 | `align_and_crop.py` | Registers the page on the ten printed answer boxes and crops them. Used by `prepare_inbox.py`. |
 | `qr_read.py` | Decodes the sheet's QR, upscaling when the code is too small in the photo. Shared by the two scripts above so they agree on whether a sheet has a readable code. |
@@ -337,22 +385,25 @@ answer in that column onto the wrong question.
 | `review_card.py` | Renders a marked paper as one image: each question, what was read against what was expected, the skill, and the diagnosis. |
 | `skills.py` | Aggregates every paper into a per-skill record and plans what the next test should cover. |
 | `prereq.py` | Learning Commons: standards and their prerequisites, with a file cache. |
+| `sync_learning_commons.py` | Rebuilds the K–12 rosters, components and prerequisites in `cache/` from the Learning Commons bulk export (no key needed). |
 | `graph.py` | The knowledge graph printed after every analysis: which pathways are tested, strong, weak or never reached. `--dot` emits Graphviz, `--svg` an SVG. |
 | `verify_graph.py` | Checks the cached prerequisite edges against Learning Commons. `--refetch` (needs a key) exits non-zero on any difference. |
 
 | | |
 |---|---|
-| `tests/` | Local only, not in this repository. One PDF and JSON spec per sheet (`tests/legacy/v<N>/` holds the earlier per-run folders, still matched by their QR codes). The spec is what marking reads, so it has to outlive the printout. |
 | `cache/syllabus.json` | The grade rosters, and which standards cannot be asked on a ten-box sheet. |
 | `cache/components.json` | Learning Commons components for each standard. |
 | `cache/prereqs.json` | Learning Commons prerequisites, seeded so the pipeline runs without an API key. |
 | `docs/` | The example images in this README. |
 
-Created when the loop runs, and kept out of git because they hold the child's
-work:
+Per student, in `students/<name>/`, and kept out of git because they hold the
+child's name and work:
 
 | | |
 |---|---|
+| `student.json` | Name and grade. |
+| `sheets.py` | The questions on this student's sheets. |
+| `tests/` | One PDF and JSON spec per sheet (`tests/legacy/v<N>/` holds the first student's earlier per-run folders, still matched by their QR codes). The spec is what marking reads, so it has to outlive the printout. |
 | `inbox/` | Drop photos here (see [Photos](#photos)). |
 | `cache/papers/` | One record per paper, keyed by image SHA-1. |
 | `cache/prepared/` | The upright page and crops for each paper. |

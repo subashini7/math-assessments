@@ -1,6 +1,6 @@
-"""Get images in `inbox/` ready for Claude to read. No API calls, no model.
+"""Get images in a student's inbox ready for Claude to read. No API calls, no model.
 
-    python3 prepare_inbox.py
+    python3 prepare_inbox.py --student Maya
 
 For each image not already recorded: fix the orientation, and either
   - QR sheet: register it on the printed answer boxes and cut out every answer
@@ -15,10 +15,11 @@ from pathlib import Path
 
 from PIL import Image, ImageOps
 
+import students
+
 HERE = Path(__file__).parent
-INBOX = HERE / "inbox"
-PAPERS = HERE / "cache" / "papers"
-PREP = HERE / "cache" / "prepared"
+WHO = students.current()
+INBOX, PAPERS, PREP = WHO.inbox, WHO.papers, WHO.prepared
 EXTS = (".jpg", ".jpeg", ".png", ".heic", ".webp")
 # A `corrected_` copy is a second version of a paper that has already been
 # worked over, so counting it as well would record the same questions twice and
@@ -88,7 +89,7 @@ def record_spec_dir(qr):
     import record_paper
     spec = record_paper.find_spec({"qr": qr})
     if spec is None:
-        print(f"    no spec in tests/ matches {qr!r}; generate it, "
+        print(f"    no spec in {WHO.tests} matches {qr!r}; generate it, "
               "or pass --spec to record_paper.py later")
     return str(spec.parent) if spec else str(HERE)
 
@@ -203,10 +204,10 @@ def main():
         else:
             for p in write_halves(im, out, args.width):
                 print(f"    READ: {p}")
-        print(f"    then: python3 record_paper.py {digest} <<'JSON'  ...  JSON")
+        print(f"    then: python3 record_paper.py {digest}{WHO.flag} <<'JSON'  ...  JSON")
 
-    print("\nIf a page is upside down or mirrored, set it in inbox/orientation.json "
-          "and re-run with --force.")
+    print("\nIf a page is upside down or mirrored, set it in "
+          f"{omap} and re-run with --force.")
 
 
 if __name__ == "__main__":

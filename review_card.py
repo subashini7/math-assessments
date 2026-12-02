@@ -1,6 +1,6 @@
 """Render a marked paper as one image a parent can review at a glance.
 
-    python3 review_card.py                 # every paper in cache/papers
+    python3 review_card.py                 # every paper of this student's
     python3 review_card.py <sha1> [...]    # just these
 
 One row per question: right or wrong, what was read against what was expected,
@@ -16,12 +16,10 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-import prereq, skills
+import prereq, skills, students
 
-HERE = Path(__file__).parent
-PAPERS = HERE / "cache" / "papers"
-PREP = HERE / "cache" / "prepared"
-OUT = HERE / "cache" / "reviews"
+WHO = students.current()
+PAPERS, PREP, OUT = WHO.papers, WHO.prepared, WHO.reviews
 
 W = 1900
 PAD = 32

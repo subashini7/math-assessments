@@ -556,7 +556,29 @@ DOMAIN = {
     "NF": "Fractions", "MD": "Measurement and data", "G": "Geometry",
     "NS": "The number system", "RP": "Ratios and proportions",
     "EE": "Expressions and equations", "SP": "Statistics and probability",
+    "CC": "Counting and cardinality", "F": "Functions", "CALC": "Calculus",
+    "APSTAT": "Probability and statistics",
+    "HSA-APR": "Polynomials and rational expressions", "HSA-CED": "Creating equations",
+    "HSA-REI": "Solving equations and inequalities", "HSA-SSE": "Structure in expressions",
+    "HSF-BF": "Building functions", "HSF-IF": "Interpreting functions",
+    "HSF-LE": "Linear, quadratic and exponential models", "HSF-TF": "Trigonometric functions",
+    "HSG-C": "Circles", "HSG-CO": "Congruence", "HSG-GMD": "Geometric measurement and dimension",
+    "HSG-GPE": "Geometry with equations", "HSG-MG": "Modeling with geometry",
+    "HSG-SRT": "Similarity, right triangles and trigonometry", "HSN-CN": "Complex numbers",
+    "HSN-Q": "Quantities", "HSN-RN": "Real numbers", "HSN-VM": "Vectors and matrices",
+    "HSS-CP": "Conditional probability", "HSS-IC": "Inferences and conclusions",
+    "HSS-ID": "Interpreting data", "HSS-MD": "Using probability to make decisions",
 }
+
+
+def _plain(text):
+    """Learning Commons wording without its LaTeX and emphasis marks."""
+    import re
+    text = re.sub(r"\\frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}", r"\1/\2", text)
+    for a, b in ((r"\\times\b", "×"), (r"\\div\b", "÷"), (r"\\neq?\b", "≠"), (r"\\pi\b", "π"),
+                 (r"\\theta\b", "θ"), (r"\\sqrt\b", "√"), (r"\\leq?\b", "≤"), (r"\\geq?\b", "≥")):
+        text = re.sub(a, b, text)
+    return re.sub(r"[$*{}\\]", "", text)
 
 
 def _topic_lines(code, roster, width_chars=30, max_lines=2):
@@ -564,6 +586,7 @@ def _topic_lines(code, roster, width_chars=30, max_lines=2):
     text = TOPIC.get(code)
     if not text:
         text = next((g[code] for g in roster.values() if code in g), None) or prereq.describe(code) or ""
+        text = _plain(text)
     words, lines, line = text.split(), [], ""
     for w in words:
         if len(line) + len(w) + 1 > width_chars and line:
@@ -576,27 +599,55 @@ def _topic_lines(code, roster, width_chars=30, max_lines=2):
     return lines
 
 
-def to_svg_by_grade(rec, comp=None, cache=None, cols=5, card=(200, 78), gap=12, pad=24):
+def to_svg_by_grade(rec, comp=None, cache=None, grades=(), cols=5, card=(200, 78), gap=12, pad=24):
     """Standards grouped by grade then domain, coloured by status. No edges."""
     roster, no_sheet = _roster()
     cw, ch = card
 
     # Everything worth showing: tested, plus the whole roster so gaps are visible.
+    # Only `grades` (the student's own) and those with something tested: the roster
+    # runs K-12, and nine untouched grades of dashed cards would bury the ones being worked on. A part whose
+    # parent was tested under the parent's code is shown by the parent's card.
+    import json
+    syl_path = HERE_CACHE / "syllabus.json"
+    syl = json.loads(syl_path.read_text()) if syl_path.exists() else {}
+    parts_map = syl.get("parts", {})
+    # A student on a high school course sees that course, not all 192 HS standards.
+    courses = {g: syl["hs_courses"][g] for g in grades if g in syl.get("hs_courses", {})}
+    parent = {p: par for par, ps in parts_map.items() for p in ps}
+    active = {g for g, codes in roster.items()
+              if g in grades or any(c in rec or parent.get(c) in rec for c in codes)}
     known = {}
     for code, r in rec.items():
         known[code] = r
     for g, codes in roster.items():
+        if g not in active or (g == "HS" and courses):
+            continue
         for code in codes:
+            if parent.get(code) not in rec:
+                known.setdefault(code, None)
+
+    for code in {c for cs in courses.values() for c in cs}:
+        if parent.get(code) not in rec:
             known.setdefault(code, None)
 
     by_grade = {}
     for code in known:
         g = prereq.grade_of(code)
-        by_grade.setdefault(g if g is not None else 99, []).append(code)
+        if g is None:
+            g = next((n for n, p in ((0, "K."), (9, "HS"), (10, "CALC-"), (11, "APSTAT-"))
+                      if code.startswith(p)), 99)
+        by_grade.setdefault(g, []).append(code)
 
     def domain(c):
         parts = c.split(".")
-        return parts[1] if len(parts) > 1 else ""
+        if c.startswith(("CALC-", "APSTAT-")):
+            return c.split("-")[0]
+        return parts[0] if c.startswith("HS") else parts[1] if len(parts) > 1 else ""
+
+    def order(c):                                  # CALC-2.0 before CALC-10.0
+        own = c.startswith(("CALC-", "APSTAT-"))
+        return domain(c), [int(x) for x in c.split("-")[1].split(".")] if own else [], c
 
     # The parts of each standard, as in graph.svg, so a green card cannot hide a red
     # part. Cached components only: the roster standards never asked would otherwise
@@ -624,7 +675,7 @@ def to_svg_by_grade(rec, comp=None, cache=None, cols=5, card=(200, 78), gap=12, 
     y = pad
     blocks = []
     for g in sorted(by_grade):
-        codes = sorted(by_grade[g], key=lambda c: (domain(c), c))
+        codes = sorted(by_grade[g], key=order)
         blocks.append(("grade", g, y, len(codes)))
         y += 30
         # keep each domain starting on its own row, so the eye can group them;
@@ -654,10 +705,11 @@ def to_svg_by_grade(rec, comp=None, cache=None, cols=5, card=(200, 78), gap=12, 
     for kind, a, b, c in blocks:
         if kind == "grade":
             tested = sum(1 for code in by_grade[a] if code in rec)
-            label = f"Grade {a}" if a != 99 else "Other"
+            label = {0: "Kindergarten", 9: " / ".join(courses) or "High school", 10: "Calculus",
+                     11: "AP Statistics", 99: "Other"}.get(a, f"Grade {a}")
             out.append(f'<text x="{pad}" y="{b + 20:.0f}" font-size="15" font-weight="700" '
                        f'fill="#202124">{label}</text>')
-            out.append(f'<text x="{pad + 78}" y="{b + 20:.0f}" font-size="11.5" fill="#80868b">'
+            out.append(f'<text x="{pad + (78 if a in range(1, 9) else 130)}" y="{b + 20:.0f}" font-size="11.5" fill="#80868b">'
                        f'{tested} of {c} tested</text>')
             out.append(f'<line x1="{pad}" y1="{b + 27:.0f}" x2="{width - pad}" y2="{b + 27:.0f}" '
                        f'stroke="#e0e0e0"/>')
