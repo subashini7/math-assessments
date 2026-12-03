@@ -1,0 +1,576 @@
+"""Grade 2."""
+from templates import *
+from templates import nb
+
+# ---- Geometry
+CORNERS = {"triangle": 3, "square": 4, "rectangle": 4, "trapezoid": 4, "pentagon": 5, "hexagon": 6, "octagon": 8}
+
+
+def _pick_shape(r, right, others, text):
+    """Four labelled flat shapes; `right` is the one to find."""
+    shapes = r.sample(others, 3) + [right]
+    r.shuffle(shapes)
+    letter = "ABCD"[shapes.index(right)]
+    wrong = {a: f"Chose the {s}" for a, s in zip("ABCD", shapes) if s != right}
+    return ask(text, letter, f"{letter} has {CORNERS[right]} sides", wrong=wrong,
+               figure={"kind": "flat", "items": [{"shape": s, "label": a, "turn": r.choice([0, 12, 345])} for s, a in zip(shapes, "ABCD")]})
+
+
+@template("2.G.A.1", "624d36", "Find the triangle")
+def find_triangle(r):
+    return _pick_shape(r, "triangle", ["square", "pentagon", "hexagon", "trapezoid"], "Which shape is a triangle?")
+
+
+@template("2.G.A.1", "d63cce", "Find the quadrilateral")
+def find_quadrilateral(r):
+    return _pick_shape(r, r.choice(["square", "trapezoid", "rectangle"]), ["triangle", "pentagon", "hexagon", "octagon"], "Which shape is a quadrilateral?")
+
+
+@template("2.G.A.1", "d7569c", "Find the pentagon")
+def find_pentagon(r):
+    return _pick_shape(r, "pentagon", ["square", "triangle", "hexagon", "octagon"], "Which shape is a pentagon?")
+
+
+@template("2.G.A.1", "d2a946", "Find the hexagon")
+def find_hexagon(r):
+    return _pick_shape(r, "hexagon", ["square", "triangle", "pentagon", "octagon"], "Which shape is a hexagon?")
+
+
+@template("2.G.A.1", "fe364f", "Find the cube")
+def find_cube(r):
+    solids = r.sample(["cylinder", "cone", "sphere", "pyramid"], 3) + ["cube"]
+    r.shuffle(solids)
+    letter = "ABCD"[solids.index("cube")]
+    return ask("Which shape is a cube?", letter, "A cube has 6 equal square faces",
+               wrong={a: f"Chose the {s}" for a, s in zip("ABCD", solids) if s != "cube"},
+               figure={"kind": "solids", "items": [{"solid": s, "label": a} for s, a in zip(solids, "ABCD")]})
+
+
+@template("2.G.A.1", "6c049f", "Find a shape from its corners or sides")
+def shape_by_corners(r):
+    s = r.choice(["triangle", "pentagon", "hexagon"])
+    return _pick_shape(r, s, [x for x in ("triangle", "square", "pentagon", "hexagon", "octagon") if x != s],
+                       f"Which shape has {CORNERS[s]} {r.choice(['corners', 'sides'])}?")
+
+
+@template("2.G.A.2", "2cd4f5", "Count the squares in a rectangle")
+def count_squares(r):
+    a, b = r.randint(2, 6), r.randint(2, 5)
+    return ask("How many small squares are in the rectangle?", a * b, f"{b} rows of {a}",
+               wrong={a + b: "Added the rows and columns", 2 * (a + b) - 4: "Counted only round the edge", 2 * (a + b): "Counted the outside edges"},
+               figure={"kind": "tiles", "rects": [[0, 0, a, b]], "grid": True})
+
+
+@template("2.G.A.3", "75be40", "How many equal parts make a whole")
+def parts_whole(r):
+    n, w = r.choice([(2, "halves"), (3, "thirds"), (4, "fourths")])
+    thing = r.choice(["circle", "rectangle", "pizza", "cake", "ribbon"])
+    return ask(f"How many {w} make one whole {thing}?", n, f"{n} {w} make 1 whole", accept=[ONES[n]],
+               wrong={1: "Gave the number of wholes", **{m: "Mixed up halves, thirds and fourths" for m in (2, 3, 4) if m != n}})
+
+
+@template("2.G.A.3", "0b1316", "Equal shares can look different")
+def same_share(r):
+    n, w = r.choice([(2, "half"), (4, "fourth")])
+    thing = r.choice(["squares", "sandwiches", "cards", "cakes"])
+    return choose(r, f"Two {thing} are the same size. Each is cut into {n} equal parts, but in a different way. One {w} of the first is",
+                  "the same size", {"bigger": "Thought a different shape means a different size", "smaller": "Thought a different shape means a different size"},
+                  "Equal parts of equal wholes are equal")
+
+
+# ---- Measurement
+@template("2.MD.A.1", "bf50bd", "Choose a measuring tool")
+def tool(r):
+    thing, right, bad = r.choice([("a pencil", "a ruler", ["a scale", "a clock"]), ("a crayon", "a ruler", ["a measuring cup", "a clock"]),
+                                  ("a playground", "a measuring tape", ["a scale", "a measuring cup"]),
+                                  ("a room", "a measuring tape", ["a clock", "a scale"]), ("around a tree", "a measuring tape", ["a clock", "a measuring cup"]),
+                                  ("a book", "a ruler", ["a scale", "a measuring cup"]), ("a hallway", "a yardstick", ["a scale", "a clock"]),
+                                  ("a door", "a yardstick", ["a measuring cup", "a clock"])])
+    return choose(r, f"What would you use to find how long {thing} is?" if not thing.startswith("around") else "What would you use to measure around a tree?",
+                  right, {b: "Chose a tool that does not measure length" for b in bad}, "")
+
+
+def _ruler(r, offset):
+    n = r.randint(2, 8); s = r.randint(1, 10 - n) if offset else 0
+    return ask(f"How many centimeters long is the {r.choice(['strip', 'ribbon', 'stick'])}?", n, f"From {s} to {s + n} is {n}" if s else f"It ends at {n}",
+               wrong={s + n: "Read the end without taking off the start", n + 1: "Counted the marks, not the spaces"},
+               figure={"kind": "ruler", "unit": "cm", "max": 10, "length": n, "start": s})
+
+
+@template("2.MD.A.1", "c93f5e", "Read a length on a ruler")
+def ruler_read(r):
+    return _ruler(r, False)
+
+
+@template("2.MD.D.9", "33364b", "Measure to the nearest whole unit")
+def ruler_offset(r):
+    return _ruler(r, True)
+
+
+@template("2.MD.A.2", "b50924", "Bigger units, smaller number")
+def unit_size(r):
+    units = r.sample(["inches", "feet", "yards"], 3)
+    size = {"inches": 1, "feet": 12, "yards": 36}
+    most = r.random() < .5
+    right = (min if most else max)(units, key=size.get)
+    thing = r.choice(["table", "rug", "shelf", "bench", "hallway"])
+    return choose(r, f"You measure the same {thing} three times. Which unit gives the {'biggest' if most else 'smallest'} number?", right,
+                  {u: "Chose the middle unit" if u == "feet" else "Thought a bigger unit gives a bigger number" for u in units if u != right}, "The smaller the unit, the more you need")
+
+
+@template("2.MD.A.2", "2c7136", "Measure the same thing with two units")
+def two_units(r):
+    k, n = r.choice([2, 3]), r.randint(3, 8)
+    return ask(f"A strip is {n} long blocks long. Each long block is as long as {k} short blocks. How many short blocks long is the strip?", n * k,
+               " + ".join([str(k)] * n), wrong={n + k: "Added instead of counting groups", n: "Thought the number stays the same"})
+
+
+@template("2.MD.A.3", "5cfd8c", "Estimate a length")
+def estimate_length(r):
+    thing, right, bad = r.choice([("a new pencil", "7 inches", ["7 feet", "70 inches"]), ("a door's height", "2 meters", ["2 centimeters", "20 meters"]),
+                                  ("a paper clip", "3 centimeters", ["3 meters", "30 centimeters"]), ("a bed", "6 feet", ["6 inches", "60 feet"]),
+                                  ("a car", "4 meters", ["4 centimeters", "40 meters"]), ("a spoon", "6 inches", ["6 feet", "60 inches"]),
+                                  ("a crayon", "9 centimeters", ["9 meters", "90 centimeters"]), ("a baseball bat", "3 feet", ["3 inches", "30 feet"])])
+    return choose(r, f"About how long is {thing}?" if "height" not in thing else "About how tall is a door?", right,
+                  {bad[0]: "Right number, wrong unit", bad[1]: "Ten times too long"}, "")
+
+
+@template("2.MD.A.4", "19ea87", "Measure two strips and compare")
+def compare_strips(r):
+    a, b = r.sample(range(3, 11), 2)
+    hi, lo = max(a, b), min(a, b)
+    return ask("How many blocks longer is the longer strip?", hi - lo, f"{hi} – {lo}",
+               wrong={hi: "Gave the length of the longer strip", hi + lo: "Added the lengths"},
+               figure={"kind": "lengths", "units": True, "items": [{"label": "A", "length": a}, {"label": "B", "length": b}]})
+
+
+@template("2.MD.A.4", "f81bec", "Say how much longer, with the unit")
+def how_much_longer(r):
+    u, (p, q) = r.choice(["cm", "inches", "feet"]), r.sample(["ribbon", "rope", "string", "stick"], 2)
+    a, b = sorted(r.sample(range(6, 40), 2), reverse=True)
+    return ask(f"A {p} is {a} {u} long. A {q} is {b} {u} long. How much longer is the {p}? Write the unit.", f"{a - b} {u}", f"{a} – {b}",
+               unit={"inches": "in", "feet": "ft"}.get(u, u), need_unit=True,
+               wrong={f"{a + b} {u}": "Added the lengths", f"{small_from_large(a, b)} {u}": "Took the smaller digit from the larger"})
+
+
+def _length_story(r, op):
+    u, thing = r.choice(["cm", "inches", "feet", "meters"]), r.choice(["ribbon", "rope", "string", "path"])
+    if op == "+":
+        a = r.randint(15, 69); b = r.randint(12, 99 - a)
+        return a, b, a + b, f"A {thing} is {a} {u} long. Another is {b} {u} long. How many {u} long are they end to end?"
+    a = r.randint(31, 99); b = r.randint(11, a - 5)
+    return a, b, a - b, f"A {thing} is {a} {u} long. {r.choice(KIDS)} {'walks' if thing == 'path' else 'cuts off'} {b} {u} of it. How many {u} are left?"
+
+
+@template("2.MD.B.5", "0adb13 55fefc", "Length stories that add")
+def length_add(r):
+    a, b, v, text = _length_story(r, "+")
+    return ask(text, v, f"{a} + {b}", wrong=add_wrong(a, b))
+
+
+@template("2.MD.B.5", "a39e99 55fefc", "Length stories that subtract")
+def length_sub(r):
+    a, b, v, text = _length_story(r, "–")
+    return ask(text, v, f"{a} – {b}", wrong=sub_wrong(a, b))
+
+
+@template("2.MD.B.5", "39ec1f 206766", "Choose the sum for a length story")
+def length_eq_add(r):
+    a, b = r.sample(range(11, 49), 2); thing = r.choice(["rope", "train track", "fence", "ribbon"])
+    return choose(r, f"A {thing} is {a} feet long. {r.choice(KIDS)} adds {b} more feet. How long is it now?", f"{a} + {b}",
+                  {f"{max(a, b)} – {min(a, b)}": "Subtracted, though it gets longer", f"{a} + {a}": "Used the first number twice"}, "")
+
+
+@template("2.MD.B.5", "453e6e 206766", "Choose the subtraction for a length story")
+def length_eq_sub(r):
+    a = r.randint(40, 90); b = r.randint(11, a - 10)
+    return choose(r, f"A {a}-inch board is cut. One piece is {b} inches long. Which finds the other piece?", f"{a} – {b} = ?",
+                  {f"{a} + {b} = ?": "Added the piece on", f"{b} – ? = {a}": "Took the board from the piece"}, "")
+
+
+@template("2.MD.B.6", "0119f9", "Read a number line")
+def number_line(r):
+    top, every = r.choice([(20, 5), (20, 10), (10, 5)])
+    v = r.choice([x for x in range(1, top) if x % every])
+    return ask("What number is at P?", v, f"Count on from {v // every * every}",
+               wrong={v + 1: "Counted one mark too many", v - 1: "Counted the starting mark as 1", v % every: "Counted from the last printed number"},
+               figure={"kind": "numberline", "parts": 1, "max": top, "label_every": every, "points": {"P": v}})
+
+
+def _time_wrong(h, m):
+    return {f"{h % 12 + 1}:{m:02d}": "Used the next hour", f"{h}:{m // 5:02d}": "Read the number the long hand points to as minutes"}
+
+
+@template("2.MD.C.7", "9af7bd", "Tell the time to five minutes")
+def clock5(r):
+    h, m = r.randint(1, 12), 5 * r.choice([1, 2, 3, 4, 5, 7, 8, 9, 10, 11])
+    return ask("What time does the clock show?", f"{h}:{m:02d}", f"The long hand is on {m // 5}: count by fives to {m}",
+               wrong=_time_wrong(h, m), figure={"kind": "clock", "hour": h, "minute": m})
+
+
+DAY = [("in the morning", "a.m.", (6, 11)), ("in the afternoon", "p.m.", (1, 5)), ("in the evening", "p.m.", (6, 9))]
+
+
+@template("2.MD.C.7", "f25112", "Write a clock's time with a.m. or p.m.")
+def clock_ampm(r):
+    when, half, (lo, hi) = r.choice(DAY)
+    h, m = r.randint(lo, hi), 5 * r.randint(1, 11)
+    return ask(f"It is {when}. Write the time with a.m. or p.m.", f"{h}:{m:02d} {half}", f"{when} is {half}",
+               wrong={f"{h}:{m:02d} {'p.m.' if half == 'a.m.' else 'a.m.'}": "Mixed up a.m. and p.m.", f"{h}:{m:02d}": "Left off a.m. or p.m."},
+               figure={"kind": "clock", "hour": h, "minute": m})
+
+
+@template("2.MD.C.7", "54e865", "Read a digital time with a.m. or p.m.")
+def digital_ampm(r):
+    half, h, when, other = r.choice([("a.m.", r.randint(6, 11), "morning", "evening"), ("p.m.", r.randint(1, 4), "afternoon", "morning"), ("p.m.", r.randint(6, 9), "evening", "morning")])
+    m = 5 * r.choice([k for k in range(1, 12) if k != h])
+    say = lambda x, y, w: f"{x}:{y:02d} in the {w}"
+    return choose(r, "What time is it?", say(h, m, when), {say(h, m, other): "Mixed up a.m. and p.m.", say(h % 12 + 1, m, when): "Read the wrong hour"}, f"{half} in the {when}",
+                  figure={"kind": "digital", "hour": h, "minute": m, "half": half})
+
+
+@template("2.MD.C.7", "fca56a", "Write a time from words, with a.m. or p.m.")
+def words_ampm(r):
+    when, half, (lo, hi) = r.choice(DAY)
+    h = r.randint(lo, hi)
+    say, hh, m = r.choice([(f"quarter past {ONES[h]}", h, 15), (f"half past {ONES[h]}", h, 30), (f"ten minutes past {ONES[h]}", h, 10),
+                           (f"twenty minutes past {ONES[h]}", h, 20), (f"five minutes past {ONES[h]}", h, 5)])
+    return ask(f"Write this time with numbers, and a.m. or p.m.: {say} {when}.", f"{hh}:{m:02d} {half}", f"{when} is {half}",
+               wrong={f"{hh}:{m:02d} {'p.m.' if half == 'a.m.' else 'a.m.'}": "Mixed up a.m. and p.m.", f"{hh}:{m:02d}": "Left off a.m. or p.m."})
+
+
+@template("2.MD.C.8", "7784a8", "Know what coins are worth")
+def coin_value(r):
+    coins = sorted(r.sample([25, 10, 5, 1, 25, 10, 5, 1], r.randint(2, 4)), reverse=True)
+    v = sum(coins)
+    return ask("How many cents are these coins worth?", v, " + ".join(map(str, coins)), accept=[f"{v}¢"],
+               wrong={len(coins): "Counted the coins, not their value",
+                      sum({10: 5, 5: 10}.get(x, x) for x in coins): "Swapped the values of dimes and nickels"},
+               figure={"kind": "coins", "names": True, "coins": coins})
+
+
+@template("2.MD.C.8", "329aa8", "Add money")
+def money_add(r):
+    coins = sorted(r.choices([25, 10, 5, 1], k=r.randint(4, 6)), reverse=True)
+    while sum(coins) >= 100:
+        coins = sorted(r.choices([25, 10, 5, 1], k=5), reverse=True)
+    v = sum(coins)
+    return ask("How much money is this? Use the ¢ sign.", f"{v}¢", " + ".join(map(str, coins)), unit="¢", need_unit=True,
+               wrong={f"{v - coins[-1]}¢": "Left out a coin", f"{len(coins)}¢": "Counted the coins, not their value"}, figure={"kind": "coins", "coins": coins})
+
+
+@template("2.MD.C.8", "55158b", "Subtract money")
+def money_sub(r):
+    who, thing = r.choice(KIDS), r.choice(["a pencil", "a sticker", "an eraser", "a balloon", "an apple"])
+    a = r.choice([50, 75, 80, 90, 95]); b = r.randint(12, a - 8)
+    return ask(f"{who} has {a}¢ and buys {thing} for {b}¢. How much is left? Use the ¢ sign.", f"{a - b}¢", f"{a} – {b}", unit="¢", need_unit=True,
+               wrong={f"{w}¢": why for w, why in sub_wrong(a, b).items()})
+
+
+def _bars(r):
+    names, cap = r.choice([(["Cat", "Dog", "Fish", "Bird"], "pets"), (["Mon", "Tue", "Wed", "Thu"], "books read"), (["Red", "Blue", "Pink", "Green"], "votes")])
+    v = r.sample(range(1, 10), 4)
+    return names, v, {"kind": "bars", "data": dict(zip(names, v)), "step": 1, "max": 10, "caption": cap}
+
+
+@template("2.MD.D.10", "5ac573", "Put bars together")
+def bars_together(r):
+    n, v, fig = _bars(r); i, j = r.sample(range(4), 2)
+    return ask(f"How many for {n[i]} and {n[j]} together?", v[i] + v[j], f"{v[i]} + {v[j]}",
+               wrong={abs(v[i] - v[j]): "Found the difference", sum(v): "Added all the bars"}, figure=fig)
+
+
+@template("2.MD.D.10", "d1013e", "Compare two bars")
+def bars_compare(r):
+    n, v, fig = _bars(r); i, j = r.sample(range(4), 2)
+    if v[i] < v[j]:
+        i, j = j, i
+    return ask(f"How many more for {n[i]} than for {n[j]}?", v[i] - v[j], f"{v[i]} – {v[j]}",
+               wrong={v[i] + v[j]: "Added the bars", v[i]: "Gave the taller bar"}, figure=fig)
+
+
+@template("2.MD.D.10", "51ebaa", "Take bars from a total")
+def bars_apart(r):
+    n, v, fig = _bars(r); i = r.randrange(4); t = sum(v)
+    return ask(f"There are {t} in all. How many are not {n[i]}?", t - v[i], f"{t} – {v[i]}",
+               wrong={v[i]: "Gave the bar that should be left out", t: "Gave the total"}, figure=fig)
+
+
+# ---- Place value
+@template("2.NBT.7.1", "ec9fbd", "Estimate a sum")
+def estimate_sum(r):
+    a, b = (10 * r.randint(2, 5) + r.choice([-2, -1, 1, 2]) for _ in range(2))
+    v = round(a, -1) + round(b, -1)
+    return choose(r, f"About how much is {nb(f'{a} + {b}')}?", v, {v - 30: "Estimated far too low", v + 50: "Estimated far too high"},
+                  f"About {round(a, -1)} + {round(b, -1)}")
+
+
+@template("2.NBT.A.1.a", "e24232", "Ten tens make a hundred")
+def ten_tens(r):
+    k = r.randint(1, 9)
+    if r.random() < .5:
+        return ask(f"How many tens are in {k}00?", 10 * k, "100 is 10 tens", wrong={k: "Gave the number of hundreds", 100 * k: "Gave the whole number"})
+    return ask(f"What number is {10 * k} tens?", 100 * k, "10 tens make 100", wrong={10 * k: "Gave the number of tens", 1000 * k: "One zero too many"})
+
+
+@template("2.NBT.A.1.b", "91fb37", "Hundreds in 200, 300, 400 ...")
+def hundreds_in(r):
+    k = r.randint(2, 9)
+    if r.random() < .5:
+        return ask(f"How many hundreds are in {k}00?", k, f"{k}00 is {k} hundreds, 0 tens and 0 ones", wrong={100 * k: "Gave the whole number", 10 * k: "Gave the number of tens"})
+    return ask(f"What number is {k} hundreds, 0 tens and 0 ones?", 100 * k, f"{k} hundreds", wrong={k: "Gave the number of hundreds", 10 * k: "Left off a zero"})
+
+
+@template("2.NBT.A.2", "49fe99", "Count past a ten or a hundred")
+def count1000(r):
+    n = r.choice([r.randint(2, 9) * 100 - 1, r.randint(11, 98) * 10 - 1, 999])
+    return ask(f"Count by 1s. What comes next? {nb(f'{n - 2}, {n - 1}, {n}, __')}", n + 1, f"{n} + 1",
+               wrong={n - 1: "Counted back", n + 10: "Counted on 10", n + 100: "Counted on 100"})
+
+
+@template("2.NBT.A.2", "3b089b", "Skip-count")
+def skip_count(r):
+    s = r.choice([5, 10, 100]); a = s * r.randint(2, 180 if s == 5 else 90 if s == 10 else 6)
+    seq = [a + s * k for k in range(4)]
+    return ask(f"Count by {s}s. What comes next? {nb(', '.join(map(str, seq[:3])) + ', __')}", seq[3], f"{seq[2]} + {s}",
+               wrong={seq[2] + 1: "Counted by ones", seq[2] - s: "Counted back"})
+
+
+def _hto(r):
+    h, t, o = r.randint(1, 9), r.randint(0, 9), r.randint(0, 9)
+    if t == 0 and o == 0:
+        o = 5
+    return 100 * h + 10 * t + o, [x for x in (100 * h, 10 * t, o) if x]
+
+
+@template("2.NBT.A.3", "10148e", "Expanded form and digits")
+def expanded(r):
+    n, parts = _hto(r)
+    long = "".join(str(p) for p in parts)
+    if r.random() < .5:
+        return ask(f"Write as one number: {nb(' + '.join(map(str, parts)))}", n, f"{n}", wrong={long: "Wrote the parts side by side"})
+    i = r.randrange(len(parts))
+    return ask(f"Write the missing number. {nb(f'{n} = ' + ' + '.join('__' if k == i else str(p) for k, p in enumerate(parts)))}", parts[i],
+               f"{n} = " + " + ".join(map(str, parts)), wrong={str(parts[i]).rstrip('0'): "Gave the digit, not what it is worth"})
+
+
+@template("2.NBT.A.3", "be537a", "Write a number from words")
+def from_words(r):
+    n, parts = _hto(r)
+    return ask(f"Write this number with digits: {words(n)}.", n, f"{words(n)} is {n}",
+               wrong={f"{parts[0]}{n % 100}": "Wrote the hundreds in full, then the rest", **({f"{n // 100}{n % 10}": "Left out the zero for no tens"} if n // 10 % 10 == 0 else {})})
+
+
+@template("2.NBT.A.3", "d5c3d2", "Words and expanded form")
+def words_expanded(r):
+    n, parts = _hto(r)
+    while len(parts) < 3:
+        n, parts = _hto(r)
+    e = " + ".join(map(str, parts))
+    h, t, o = n // 100, n // 10 % 10, n % 10
+    return choose(r, f"Which is {words(n)}?", e, {f"{h} + {t} + {o}": "Used the digits, not what they are worth",
+                                                  f"{100 * h} + {t} + {o}": "Wrote the tens digit as ones"}, "")
+
+
+def _pair3(r):
+    a = r.randint(101, 998)
+    b = r.choice([a, a // 100 * 100 + r.randint(0, 99), a // 10 * 10 + r.randint(0, 9), int(str(a)[0] + str(a)[2] + str(a)[1])])
+    return a, b
+
+
+@template("2.NBT.A.4", "24cff8 b404ce", "Compare three-digit numbers")
+def compare3(r):
+    a, b = _pair3(r)
+    s = ">" if a > b else "<" if a < b else "="
+    return ask(f"Write &gt;, &lt; or = in the gap. {nb(f'{a} __ {b}')}", s, "Compare hundreds, then tens, then ones", wrong={{">": "<", "<": ">", "=": ">"}[s]: "Sign the wrong way round"})
+
+
+@template("2.NBT.A.4", "0f972f", "Say which three-digit number is greater")
+def greater3(r):
+    a, b = _pair3(r)
+    while a == b:
+        a, b = _pair3(r)
+    return ask(f"Write “greater” or “less”. {a} is __ than {b}.", "greater" if a > b else "less", "Compare hundreds, then tens, then ones",
+               accept=["more"] if a > b else [], wrong={"less" if a > b else "greater": "Compared the wrong way round"})
+
+
+@template("2.NBT.B.5", "39d56a", "Add within 100")
+def add100(r):
+    a = r.randint(13, 79); b = r.randint(11, 99 - a)
+    return ask(f"Work out {nb(f'{a} + {b}')}", a + b, f"Tens: {a // 10 * 10 + b // 10 * 10}. Ones: {a % 10 + b % 10}", wrong=add_wrong(a, b))
+
+
+@template("2.NBT.B.5", "41093b", "Subtract within 100")
+def sub100(r):
+    a = r.randint(31, 99); b = r.randint(12, a - 4)
+    return ask(f"Work out {nb(f'{a} – {b}')}", a - b, f"{b} + {a - b} = {a}", wrong=sub_wrong(a, b))
+
+
+@template("2.NBT.B.6", "ff4149", "Add several two-digit numbers")
+def add_several(r):
+    ns = [r.randint(11, 39) for _ in range(r.choice([3, 4]))]
+    return ask(f"Work out {nb(' + '.join(map(str, ns)))}", sum(ns), f"Tens: {sum(n // 10 * 10 for n in ns)}. Ones: {sum(n % 10 for n in ns)}",
+               wrong={sum(n // 10 * 10 for n in ns) + sum(n % 10 for n in ns) % 10: "Added the ones but did not carry", sum(ns[:-1]): "Left out the last number"})
+
+
+def _add3(r):
+    a = r.randint(125, 699); b = r.randint(111, 999 - a)
+    return a, b
+
+
+@template("2.NBT.B.7", "03fe17 0bbb23", "Add within 1,000")
+def add1000(r):
+    a, b = _add3(r)
+    return ask(f"Work out {nb(f'{a} + {b}')}", a + b, f"Hundreds: {a // 100 * 100 + b // 100 * 100}. Tens: {a // 10 % 10 * 10 + b // 10 % 10 * 10}. Ones: {a % 10 + b % 10}", wrong=add_wrong(a, b))
+
+
+@template("2.NBT.B.7", "5dfb9a 961d40", "Subtract within 1,000")
+def sub1000(r):
+    while True:
+        a, b = r.randint(301, 999), r.randint(115, 899)
+        if a - b > 20 and (a % 10 < b % 10 or a // 10 % 10 < b // 10 % 10):
+            break
+    return ask(f"Work out {nb(f'{a} – {b}')}", a - b, f"{b} + {a - b} = {a}", wrong=sub_wrong(a, b))
+
+
+def _mental(r, step, sign):
+    n = r.randint(200, 890)
+    other = 110 - step
+    return ask(f"What is {step} {'more' if sign > 0 else 'less'} than {n}?", n + sign * step, f"Change the {'tens' if step == 10 else 'hundreds'} by 1",
+               wrong={n + sign * other: f"Changed by {other} instead of {step}", n - sign * step: "Went the wrong way"})
+
+
+@template("2.NBT.B.8", "0dccf8", "Ten more than a three-digit number")
+def more10(r):
+    return _mental(r, 10, 1)
+
+
+@template("2.NBT.B.8", "3a1db4", "A hundred more")
+def more100(r):
+    return _mental(r, 100, 1)
+
+
+@template("2.NBT.B.8", "f7a052", "Ten less than a three-digit number")
+def less10(r):
+    return _mental(r, 10, -1)
+
+
+@template("2.NBT.B.8", "2a4d41", "A hundred less")
+def less100(r):
+    return _mental(r, 100, -1)
+
+
+# ---- Stories, odd and even, arrays
+@template("2.OA.A.1", "c11298", "One-step adding stories")
+def one_add(r):
+    who, thing = r.choice(KIDS), r.choice(THINGS)
+    a = r.randint(14, 69); b = r.randint(12, 98 - a)
+    if r.random() < .5:
+        return ask(f"{who} had some {thing} and gave away {b}. Now {who} has {a}. How many at the start?", a + b, f"{a} + {b}", wrong={abs(a - b): "Subtracted the two numbers in the story", no_carry(a, b): "Added each column but did not carry"})
+    return ask(f"{who} has {a} {thing} and gets {b} more. How many now?", a + b, f"{a} + {b}", wrong=add_wrong(a, b))
+
+
+@template("2.OA.A.1", "ecfbb8", "One-step subtracting stories")
+def one_sub(r):
+    who, other = r.sample(KIDS, 2); thing = r.choice(THINGS)
+    a = r.randint(35, 98); b = r.randint(12, a - 6)
+    t = r.choice([f"{who} has {a} {thing} and gives away {b}. How many are left?", f"{who} has {a} {thing}. {other} has {b}. How many more does {who} have?",
+                  f"{who} had {b} {thing} and got some more. Now {who} has {a}. How many more did {who} get?"])
+    return ask(t, a - b, f"{a} – {b}", wrong=sub_wrong(a, b))
+
+
+@template("2.OA.A.1", "38ae28", "Two-step adding stories")
+def two_add(r):
+    who, thing = r.choice(KIDS), r.choice(THINGS)
+    a, b, c = r.randint(12, 40), r.randint(11, 30), r.randint(5, 25)
+    return ask(f"{who} has {a} {thing}. {who} gets {b} on Monday and {c} on Tuesday. How many now?", a + b + c, f"{a} + {b} + {c}",
+               wrong={a + b: "Stopped after the first step", b + c: "Left out the starting number"})
+
+
+@template("2.OA.A.1", "a12524", "Two-step subtracting stories")
+def two_sub(r):
+    who, thing = r.choice(KIDS), r.choice(THINGS)
+    b, c = r.randint(8, 25), r.randint(7, 25); a = b + c + r.randint(6, 45)
+    return ask(f"{who} has {a} {thing}. {who} gives {b} to a friend and loses {c}. How many are left?", a - b - c, f"{a} – {b} – {c}",
+               wrong={a - b: "Stopped after the first step", a - b + c: "Added the second number", b + c: "Gave how many were taken away"})
+
+
+@template("2.OA.A.1", "f298b8", "Stories that add and subtract")
+def two_both(r):
+    who, thing = r.choice(KIDS), r.choice(THINGS)
+    a, b = r.randint(20, 55), r.randint(12, 40); c = r.randint(8, min(40, a + b - 5))
+    return ask(f"{who} has {a} {thing}. {who} gets {b} more, then gives away {c}. How many now?", a + b - c, f"{a} + {b} – {c}",
+               wrong={a + b + c: "Added all the numbers", a + b: "Stopped after the first step"})
+
+
+@template("2.OA.A.1", "9410f0 62f8e4", "Choose the equation: one-step adding")
+def eq_one_add(r):
+    who, thing = r.choice(KIDS), r.choice(THINGS)
+    a, b = r.randint(12, 40), r.randint(11, 40)
+    return choose(r, f"{who} had some {thing}, gave away {b} and has {a} left. Which fits?", f"? – {b} = {a}",
+                  {f"{b} – ? = {a}": "Put the start and the change the wrong way round", f"? + {b} = {a}": "Added what was given away"}, "")
+
+
+@template("2.OA.A.1", "219ac1 62f8e4", "Choose the equation: one-step subtracting")
+def eq_one_sub(r):
+    who, thing = r.choice(KIDS), r.choice(THINGS)
+    a, b = r.randint(12, 40), r.randint(11, 40)
+    return choose(r, f"{who} had {a} {thing}, got some more and now has {a + b}. Which fits?", f"{a} + ? = {a + b}",
+                  {f"{a} + {a + b} = ?": "Added the two numbers in the story", f"{a} – ? = {a + b}": "Took away, though there are more"}, "")
+
+
+@template("2.OA.A.1", "85d030 62f8e4", "Choose the equation: two-step adding")
+def eq_two_add(r):
+    who, thing = r.choice(KIDS), r.choice(THINGS)
+    a, b, c = r.sample(range(8, 35), 3)
+    return choose(r, f"{who} has {a} {thing}, buys {b} and finds {c}. Which shows how many now?", f"{a} + {b} + {c} = ?",
+                  {f"{a} + {b} – {c} = ?": "Took away what was found", f"{b} + {c} = ?": "Left out the starting number"}, "")
+
+
+@template("2.OA.A.1", "d57ecf 62f8e4", "Choose the equation: two-step subtracting")
+def eq_two_sub(r):
+    who, thing = r.choice(KIDS), r.choice(THINGS)
+    b, c = r.sample(range(6, 25), 2); a = b + c + r.randint(5, 40)
+    return choose(r, f"{who} has {a} {thing}, gives away {b} and loses {c}. Which shows how many now?", f"{a} – {b} – {c} = ?",
+                  {f"{a} – {b} + {c} = ?": "Added what was lost", f"{a} + {b} + {c} = ?": "Added everything"}, "")
+
+
+@template("2.OA.B.2", "f2c9aa 8cecfb", "Know your sums to 20")
+def fact_add(r):
+    a, b = r.randint(3, 9), r.randint(4, 9)
+    return ask(f"Work out {nb(f'{a} + {b}')}", a + b, f"{a} + {b} = {a + b}", wrong={a + b - 1: "One too few: counted the first number as 1", a + b + 1: "One too many"})
+
+
+@template("2.OA.B.2", "7ded9e", "Subtract within 20")
+def fact_sub(r):
+    a = r.randint(11, 18); b = r.randint(a - 9, 9)
+    return ask(f"Work out {nb(f'{a} – {b}')}", a - b, f"{b} + {a - b} = {a}", wrong={a - b + 1: "Counted the starting number as 1", 10 + b - a % 10: "Took the smaller ones digit from the larger"})
+
+
+@template("2.OA.C.3", "85cc2d 4d7979", "Odd or even")
+def odd_even(r):
+    n = r.randint(5, 20)
+    return ask("Is the number of dots odd or even?", "even" if n % 2 == 0 else "odd", f"{n}: " + ("the dots make pairs" if n % 2 == 0 else "one is left over"),
+               wrong={"odd" if n % 2 == 0 else "even": "Miscounted, or mixed up odd and even"}, figure={"kind": "objects", "groups": [{"n": n, "shape": "circle", "arrange": "scatter"}]})
+
+
+@template("2.OA.C.3", "2a88d4", "An even number as a double")
+def double(r):
+    n = r.randint(3, 10)
+    return ask(f"Write {2 * n} as a sum of two equal numbers.", f"{n} + {n}", f"{n} + {n} = {2 * n}", accept=forms(f"{n} + {n} = {2 * n}"),
+               wrong={f"{n - 1} + {n + 1}": "The two numbers are not equal", n: "Gave only the number"})
+
+
+@template("2.OA.C.4", "4de8aa", "Count an array")
+def array_total(r):
+    a, b = r.randint(2, 5), r.randint(2, 5)
+    return ask("How many dots are there in all?", a * b, " + ".join([str(a)] * b), wrong={a + b: "Added the rows and columns", a * b - a: "Left out a row"},
+               figure={"kind": "objects", "groups": [{"n": a * b, "shape": "circle", "arrange": "array", "cols": a}]})
+
+
+@template("2.OA.C.4", "abdead", "Choose the sum for an array")
+def array_sum(r):
+    a, b = r.sample(range(2, 6), 2)
+    e = lambda x, n: " + ".join([str(x)] * n)
+    return choose(r, "Which sum adds up the rows?", e(a, b), {f"{a} + {b}": "Added one row and one column", e(a, b + 1): "Added one row too many"}, f"{b} rows of {a}",
+                  figure={"kind": "objects", "groups": [{"n": a * b, "shape": "circle", "arrange": "array", "cols": a}]})

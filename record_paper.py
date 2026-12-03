@@ -147,6 +147,7 @@ def main():
             "id": q["id"], "number": q["number"], "text": q["text"],
             "standard": q["standard"], "skill": q["skill"],
             "learning_component_ids": q["learning_component_ids"],
+            **{k: q[k] for k in ("template", "reason", "why") if q.get(k)},
             "reading": r["reading"], "expected": q["answer"],
             "right": None if unsure else r["right"],
             "diagnosis": diag,

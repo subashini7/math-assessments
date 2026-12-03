@@ -377,7 +377,8 @@ def _draw_digital(c, fig, fx, fy, fw, fh):
     assert 1 <= fig["hour"] <= 12 and 0 <= fig["minute"] < 60, fig
     c.setLineWidth(1.2); c.roundRect(fx + 14, fy + fh / 2 - 19, fw - 28, 38, 6, stroke=1, fill=0)
     half = fig.get("half")
-    c.setFont("Courier-Bold", 25); c.setFillColor(colors.black)
+    # "12:30 p.m." only fits inside the frame in smaller figures.
+    c.setFont("Courier-Bold", 19 if half and fig["hour"] > 9 else 25); c.setFillColor(colors.black)
     c.drawCentredString(fx + fw / 2 - (9 if half else 0), fy + fh / 2 - 8, f"{fig['hour']}:{fig['minute']:02d}")
     if half:
         _text(c, fx + fw - 18, fy + fh / 2 - 8, half, 7, align="r")
@@ -648,6 +649,26 @@ def polygon(pts, sides=(), angles=(), right=(), corners=(), ticks=(), extra=(), 
     return fig
 
 
+def prism(front, depth, sides=(), length=None, extra=(), note=None):
+    """A prism seen from its front end. `front` is that end, corners anticlockwise and to
+    scale; `depth` (x, y), both positive, is how far back the other end is drawn. sides[k]
+    labels the side from corner k to k+1, and `length` the edge going back at the lower right."""
+    n, (dx, dy) = len(front), depth
+    move = lambda p: (p[0] + dx, p[1] + dy)
+    parts = [{"poly": [move(p) for p in front]}]
+    for a, b in zip(front, front[1:] + front[:1]):
+        if (b[1] - a[1]) * dx - (b[0] - a[0]) * dy > 1e-9:          # this face can be seen
+            parts.append({"poly": [a, b, move(b), move(a)]})
+    parts += polygon(front, sides=sides)["parts"] + list(extra)
+    if length:
+        x, y = max(front, key=lambda p: (p[0] - p[1], p[0]))
+        parts.append({"text": (x + dx / 2, y + dy / 2), "label": length, "at": math.degrees(math.atan2(dy, dx)) - 90})
+    fig = {"kind": "diagram", "parts": parts, "corners": [list(p) for p in front]}
+    if note:
+        fig["note"] = note
+    return fig
+
+
 def triangle(a, b, c):
     """Corners of the triangle with sides a (the base), b and c, going round anticlockwise."""
     assert a + b > c and b + c > a and a + c > b, f"no triangle has sides {a}, {b}, {c}"
@@ -730,7 +751,8 @@ def _draw_dotplots(c, fig, fx, fy, fw, fh):
 
 @picture("boxplots")
 def _draw_boxplots(c, fig, fx, fy, fw, fh):
-    """One or two box plots. `data`: {name: [least, Q1, median, Q3, greatest]}, min, max, step."""
+    """One or two box plots. `data`: {name: [least, Q1, median, Q3, greatest]}, min, max, step.
+    With `median` the middle line of each is labelled."""
     n = len(fig["data"])
     assert 1 <= n <= 2, fig
     at = _scale(c, fig["min"], fig["max"], fig["step"], fx + 8, fx + fw - 8, fy + 13)
@@ -746,6 +768,8 @@ def _draw_boxplots(c, fig, fx, fy, fw, fh):
         c.setFillColor(PALE); c.rect(q1, y - bh / 2, q3 - q1, bh, stroke=1, fill=1)
         c.setLineWidth(1.5); c.line(m, y - bh / 2, m, y + bh / 2); c.setLineWidth(.8)
         _text(c, fx + 2, y + bh / 2 + 5, name, 6.8, align="l")
+        if fig.get("median"):
+            _text(c, m, y + bh / 2 + 5, "median", 6.5, bold=False)
     c.setFillColor(colors.black)
 
 

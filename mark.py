@@ -192,6 +192,10 @@ def same(a, b, units=True):
         a = re.sub(r"[xX]", "×", str(a))                # a times sign written as a letter x
     pair = _is_pair(b)
     (ka, ua), (kb, ub) = parse(a, pair), parse(b, pair)
+    if kb[0] == "num" and abs(kb[1]) >= 1000 and re.fullmatch(r"\D*\d{1,3}(,\d{3})+(\.\d+)?(\D.*)?", str(a)):
+        # "25,145" for 25145. Only where the expected answer is that big: elsewhere a
+        # comma between digits is a decimal point (see parse).
+        ka, ua = parse(re.sub(r"(?<=\d),(?=\d{3})", "", str(a)))
     if ka[0] != kb[0]: return False
     va, vb = ka[1], kb[1]
     if ka[0] == "num" and ua in ("$", "¢") and ub in ("$", "¢"):
@@ -230,7 +234,8 @@ def judge(q, r):
     if not ok and all(re.fullmatch(r"[A-H]", str(a)) for a in q["accept"]):
         # "C range": the letter is the answer, the word after it is a label.
         m = re.fullmatch(r"\s*([A-Ha-h])\b[\s.:)\-,]*[A-Za-z ]*", str(r))
-        if m:
+        # Not "A, C": a second letter is a second answer.
+        if m and not re.fullmatch(r"\s*[A-Ha-h](?:\s*(?:,|&|\band\b|\s)\s*[A-Ha-h])+\s*", str(r)):
             ok = any(m[1].upper() == a for a in q["accept"])
     if not ok and re.search(r"[<>]", str(r)):
         # "h>120 cm": a unit written after an inequality is a label, not part of it.

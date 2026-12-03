@@ -3,7 +3,9 @@ about one child lives in their own folder:
 
     students/<name>/
       student.json        name and grade
-      sheets.py           the questions on their sheets (written with sheetlib.py)
+      sheets.py           sheets written by hand (with sheetlib.py)
+      questions/          sheets filled in from templates, one JSON file each
+      ask_again.json      optional: skills to ask about again in a new way (see skills.ask_again)
       tests/              printed sheets: PDF + JSON spec each
       inbox/              photos of their finished papers
       cache/              marked papers, crops, review cards and graphs
@@ -59,7 +61,7 @@ def show_level(grade):
     return f"grade {grade}" if grade.isdigit() else {"K": "kindergarten", "HS": "high school"}.get(grade, grade)
 
 NEW_SHEETS = '''"""The questions on this student's sheets. Shared helpers come from sheetlib.py;
-see .claude/skills/new-assessment/SKILL.md for how to write them."""
+see .claude/skills/new-assessment/by-hand.md for how to write them."""
 from sheetlib import *
 
 # Skill keys this student needs beyond the shared ones in sheetlib.SK:
@@ -92,6 +94,7 @@ class Student:
         # is part of each sheet's fingerprint, so a rename must not touch it.
         self.printed_name = info.get("printed_name")
         self.sheets, self.tests, self.inbox = folder / "sheets.py", folder / "tests", folder / "inbox"
+        self.questions, self.again = folder / "questions", folder / "ask_again.json"
         self.cache = folder / "cache"
         self.papers, self.prepared = self.cache / "papers", self.cache / "prepared"
         self.reviews, self.previews = self.cache / "reviews", self.cache / "previews"

@@ -2,6 +2,9 @@ __pycache__/
 .venv/
 .DS_Store
 
+# API keys. Never commit.
+.env
+
 # Children's names, photos, marked papers, sheets and graphs. Never commit: the repo is public.
 students/
 # Where photos used to go, in case one is dropped there out of habit.

@@ -3,7 +3,8 @@
     python3 make_tests.py --student Maya             # only sheets not written yet
     python3 make_tests.py --student Maya --refresh   # also update existing specs
 
-The questions come from students/<name>/sheets.py, everything else from sheetlib.py.
+The questions come from students/<name>/sheets.py (written by hand) and
+students/<name>/questions/ (filled in by new_sheet.py), everything else from sheetlib.py.
 """
 import runpy
 
@@ -29,7 +30,13 @@ def legacy_letters():
 
 
 _sheets = runpy.run_path(str(WHO.sheets))
-TESTS = _sheets["TESTS"]
+TESTS = tuple(_sheets["TESTS"])
+for f in sorted(WHO.questions.glob("*.json"), key=lambda f: (len(f.stem), f.stem)):
+    qs = json.loads(f.read_text())["questions"]
+    for q in qs:
+        q["skill"] = q["template"]
+        SK[q["skill"]] = (q["name"], q["standard"], q["parts"])
+    TESTS += ((f.stem, qs),)
 finish(TESTS, _sheets["WRONG"])
 assert len({code for code, _ in TESTS}) == len(TESTS), "two sheets share a letter"
 

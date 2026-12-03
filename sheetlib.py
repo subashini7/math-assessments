@@ -502,7 +502,7 @@ def finish(tests, wrong):
     """Attach the known wrong answers to each sheet's questions, and check the sheet."""
     for code, qs in tests:
         for i, q in enumerate(qs):
-            cw = wrong.get(code, {}).get(i + 1, {})
+            cw = wrong.get(code, {}).get(i + 1) or q.get("wrong", {})
             assert not (set(cw) & set(q["accept"])), (code, i + 1)
             q["common_wrong_answers"] = cw
         # The sheet is a 2x5 grid. Nine questions leaves a blank cell, and nothing
@@ -928,12 +928,15 @@ def build_spec(code, qs, student=None):
     for i, q in enumerate(qs):
         name, std, lcs = SK[q["skill"]]
         spec["questions"].append({
-            "id": f"{code}{i+1}", "number": i + 1, "text": q["text"],
+            "id": f"{code}{i+1}", "number": i + 1, "text": q.get("plain") or q["text"],
             "answer": q["answer"], "accept": q["accept"],
             "unit": q["unit"], "unit_required": q["unit_required"],
             "skill": name, "standard": std, "learning_component_ids": lcs,
             "common_wrong_answers": q["common_wrong_answers"],
             **({"figure": q["figure"]} if q.get("figure") else {}),
+            # Where the question came from and why it was asked, for sheets made from
+            # templates. Kept with the marked answer, so the planner can be studied.
+            **{k: q[k] for k in ("template", "reason", "why") if q.get(k)},
         })
     # The regions only exist once the page is laid out, and the fingerprint
     # covers them, so lay it out once on a throwaway canvas first. Nothing on

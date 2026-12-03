@@ -67,6 +67,26 @@ def _streak(history):
     return n, len({day for day, _ in history[len(history) - n:]})
 
 
+def counts(q):
+    """A marked answer that is evidence: read without conflict, or confirmed."""
+    return q.get("right") is not None and not (q.get("needs_review") and not q.get("confirmed"))
+
+
+def ask_again(papers):
+    """Skills answered before, but never in the way a newer question template asks.
+
+    The student's ask_again.json lists them: {"standard", "parts", "template", "why"},
+    and "like", a pattern the question must match, when only some of the template's
+    questions are new. The old answers stay as they are. A listed part counts as not
+    yet asked, so its standard is not mastered until a question from that template
+    has been marked. Then the entry has no effect any more.
+    """
+    if not WHO.again.exists():
+        return []
+    done = {q.get("template") for p in papers for q in p.get("questions", []) if counts(q)}
+    return [{**e, "order": i} for i, e in enumerate(json.loads(WHO.again.read_text())) if e["template"] not in done]
+
+
 def record(papers):
     """Per-standard tally. Only questions a parent confirmed, or that were read
     without conflict, count - a disputed reading is not evidence about a skill."""
@@ -113,6 +133,12 @@ def record(papers):
                         if c not in r["asked"]}
         r["asked"] = sorted(r["asked"])
         r["last_asked"] = h[-1][0] if h else None
+    for e in ask_again(papers):
+        if e["standard"] in by:
+            r = by[e["standard"]]
+            r.setdefault("again", []).append(e)
+            for c in e["parts"]:
+                r["unasked"].setdefault(c, f"{prereq.component_name(c)} (asked before, but not in this way)")
     return dict(by)
 
 
@@ -235,7 +261,7 @@ def unlocks_for(syl, grade):
 
 
 def plan_tests(rec, comp=None, base_grade=None, n=10, quota=None, coverage_grades=None,
-               today=None, only_grade=None):
+               today=None, only_grade=None, can_ask=None):
     """What the next sheet should ask, weighing all three reasons at once.
 
     FAILURE   something is known to be wrong - retest it, and if it has failed
@@ -251,6 +277,9 @@ def plan_tests(rec, comp=None, base_grade=None, n=10, quota=None, coverage_grade
     With `only_grade` the sheet stays inside that grade: its own failures, gaps and
     reviews, and nothing from the grades above or below.
 
+    `can_ask(code)`, if given, says whether a question exists for a standard; one
+    without is passed over, and listed in `no_question`.
+
     Returns the picks in priority order plus the blocked list, because "why is
     this NOT on the test" is as useful to a parent as what is.
     """
@@ -265,7 +294,7 @@ def plan_tests(rec, comp=None, base_grade=None, n=10, quota=None, coverage_grade
     coverage_grades = coverage_grades or tuple(g for g in (base_grade, students.NEXT[base_grade]) if g)
     unlocks = unlocks_for(syl, base_grade)
     no_sheet = syl.get("needs_diagram", {})
-    picks, seen, blocked = [], set(), []
+    picks, seen, blocked, no_question = [], set(), [], []
 
     def members(g):
         """A level's standards, and the parents older sheets may have asked them under."""
@@ -299,6 +328,10 @@ def plan_tests(rec, comp=None, base_grade=None, n=10, quota=None, coverage_grade
             return
         if inside is not None and code not in inside:
             return
+        if can_ask and not can_ask(code):
+            seen.add(code)
+            no_question.append(code)
+            return
         seen.add(code)
         used[bucket] = used.get(bucket, 0) + 1
         # Aim at the parts still failing by the streak rule - the ones holding the
@@ -311,6 +344,10 @@ def plan_tests(rec, comp=None, base_grade=None, n=10, quota=None, coverage_grade
                       "description": (roster.get(grade) or {}).get(code)
                                      or prereq.describe(code),
                       "focus": [name for _, name in parts] or None,
+                      "focus_ids": [cid for cid, _ in parts],
+                      "again": (rec.get(code) or {}).get("again", []),
+                      "unasked_ids": sorted(rec[code].get("unasked", {}) if code in rec
+                                            else prereq.sheet_components(code)),
                       "unasked": sorted((rec[code].get("unasked", {}) if code in rec else
                                          prereq.sheet_components(code) if (grade_key(code) in show_parts) else {}).values())})
 
@@ -378,7 +415,11 @@ def plan_tests(rec, comp=None, base_grade=None, n=10, quota=None, coverage_grade
             except RuntimeError:
                 pass
 
-    # 2. COVERAGE of the base grade, before anything above it.
+    # 2. COVERAGE. First what is marked to be asked again in a new way, in the order
+    # it is listed. Then the base grade, before anything above it.
+    again = sorted((e for r in rec.values() for e in r.get("again", [])), key=lambda e: e["order"])
+    for e in again:
+        add(e["standard"], "asked before, but not in this way", "coverage", level_of(e["standard"]))
     # Grade by grade: a grade-6 gap is only reached once grade 5 runs short of
     # untested standards, so gaps are still found before they are inherited.
     for code, g in coverage_candidates():
@@ -429,7 +470,7 @@ def plan_tests(rec, comp=None, base_grade=None, n=10, quota=None, coverage_grade
     off_sheet = [{"standard": c, "why": w} for c, w in sorted(no_sheet.items())
                  if c not in rec and any(c in roster[g] for g in coverage_grades)]
     return {"picks": picks, "blocked": sorted(seen_b.values(), key=lambda b: b["standard"]),
-            "mix": used, "off_sheet": off_sheet}
+            "mix": used, "off_sheet": off_sheet, "no_question": no_question}
 
 
 def tag(grade):

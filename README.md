@@ -18,8 +18,8 @@ flowchart LR
 
 | Step | Who does it | In Claude Code, say… | Or run by hand |
 |---|---|---|---|
-| **1. Plan** the next sheet | `skills.py` picks the standards; Claude writes the questions | "make the next test" | `python3 skills.py --plan`, then add the questions to the student's `sheets.py` |
-| **2. Print** it | `make_tests.py` writes the PDF; the child works on page 1 | (part of step 1) | `python3 make_tests.py` |
+| **1. Plan** the next sheet | `new_sheet.py` picks the standards and fills in the questions from templates | "make the next test" | `python3 new_sheet.py` |
+| **2. Print** it | You print the PDF; the child works on page 1 | — | — |
 | **3. Photograph** the finished paper | You, then drop the photo in the student's `inbox/` | — | — |
 | **4. Mark & record** | OpenCV crops the answers, Claude reads them, `record_paper.py` marks against the spec | "mark the paper in the inbox" | see [step 4](#4-mark-and-record) |
 
@@ -42,20 +42,24 @@ The images are from real papers, mostly Test K.
 ### 1. Plan
 
 ```
-python3 skills.py --plan              # what the next sheet should ask, and why
-python3 skills.py --plan --sheets 3   # a batch of up to 3 sheets
+python3 new_sheet.py                  # plan the next sheet, fill it in and write the PDF
+python3 new_sheet.py --sheets 3       # a batch of up to 3 sheets, no standard repeated
+python3 new_sheet.py --dry            # show the questions, write nothing
+python3 skills.py --plan              # only the plan: what to ask, and why
 ```
 
 The plan mixes four kinds of question: skills answered **wrong** before, roster
 standards **never asked**, harder standards whose foundations are now
 **mastered**, and spaced **review** of skills answered right. It also lists what
-it is holding back and why. The questions are then written into the student's `sheets.py`
-under a new letter. → [How the next test is chosen](#choosing-the-next-test)
+it is holding back and why. Each question then comes from a template for that
+standard, with new numbers, its answer and its likely mistakes worked out in code.
+Grades 1 to 7 have templates. For kindergarten, grade 8 and high school, Claude
+writes the questions into the student's `sheets.py`. → [How the next test is chosen](#choosing-the-next-test)
 
 ### 2. Print
 
 ```
-python3 make_tests.py                 # new sheets into the student's tests/: PDF + JSON spec each
+python3 make_tests.py                 # write any sheet that has no PDF yet (new_sheet.py does this for you)
 python3 make_tests.py --refresh       # also update existing specs (printed page unchanged)
 ```
 
@@ -217,9 +221,13 @@ out (4 / 3 / 1 / 2 of ten questions; unused slots go to the others):
 Without the quota the sheet fills entirely with failures: known gaps get
 re-tested and nothing new is ever discovered.
 
-The plan names standards; the questions themselves are written into
-`students/<name>/sheets.py` under a new letter, using the helpers in
-`sheetlib.py`, so every answer is still computed and checked in code.
+For each standard in the plan, `new_sheet.py` uses the template that covers the most
+failing parts, then the most parts never asked, then the one used least. The reason
+each question was chosen is saved with it and with its marked answer.
+
+When a new template asks about a skill in a way the student has never met, the skill
+can be listed in their `ask_again.json`. It then counts as not finished until a question
+of that kind is marked. The earlier answers are kept.
 
 `cache/syllabus.json` holds the rosters (see [Scope](#scope)). It also marks the
 standards that **cannot** be asked on a ten-box sheet — line plots,
@@ -352,6 +360,9 @@ answer in that column onto the wrong question.
 | `students.py` | Adds, lists and renames students, and tells every other script whose files to use. |
 | `sheetlib.py` | Shared by all sheets: skill keys, question helpers, page layout and the first pictures. |
 | `pictures.py` | The other pictures, K to high school, each with a helper that works out its answer. |
+| `new_sheet.py` | Makes the next sheet or batch: plans it, fills it in from templates and writes the PDF. |
+| `templates/` | The question templates, one function per kind of question, grades 1 to 7. |
+| `test_templates.py` | Tries every template hundreds of times and lists parts that have none. |
 | `make_tests.py` | Writes each of a student's new sheets once into their `tests/`, with a QR payload fingerprinted on what page 1 prints; refuses to change a sheet that may be printed. Every answer and predictable wrong answer is computed in code, so a question the code cannot verify is rejected. Writes the PDF and the JSON spec. |
 | `prepare_inbox.py` | Photo → upright page → QR → cropped answer and working regions. Pure OpenCV. |
 | `align_and_crop.py` | Registers the page on the ten printed answer boxes and crops them. Used by `prepare_inbox.py`. |
@@ -378,7 +389,9 @@ child's name and work:
 | | |
 |---|---|
 | `student.json` | Name and grade. |
-| `sheets.py` | The questions on this student's sheets. |
+| `questions/` | The questions on each sheet made from templates, one JSON file each. |
+| `sheets.py` | The questions on sheets written by hand. |
+| `ask_again.json` | Optional: skills to ask about again in a new way. |
 | `tests/` | One PDF and JSON spec per sheet (`tests/legacy/v<N>/` holds the first student's earlier per-run folders, still matched by their QR codes). The spec is what marking reads, so it has to outlive the printout. |
 | `inbox/` | Drop photos here (see [Photos](#photos)). |
 | `cache/papers/` | One record per paper, keyed by image SHA-1. |
