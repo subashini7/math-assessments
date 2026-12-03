@@ -560,7 +560,7 @@ TRI = [[(1, 1), (4, 1), (1, 3)], [(2, 1), (5, 1), (5, 3)], [(1, 2), (3, 2), (3, 
 @template("8.G.A.2", "07f4ca", "Which move was it")
 def which_move(r):
     p = r.choice(TRI); M = {"reflect across the x-axis": ("reflect", "x"), "reflect across the y-axis": ("reflect", "y"), "turn 180° about the origin": ("rotate", 180), "move 6 left": ("translate", -6, 0), "move 5 down": ("translate", 0, -5)}; w, *o = r.sample(list(M), 3); q = pictures.move(p, M[w]); f = lambda L: ", ".join(pt(*map(int, x)) for x in L)
-    return choose(r, f"A triangle at {f(p)} goes to {f(q)}. What was done?", w, {x: "That gives other corners" for x in o}, "")
+    return choose(r, f"Triangle {f(p)} goes to {f(q)}. How?", w, {x: "That gives other corners" for x in o}, "")
 
 
 @template("8.G.A.2", "f56c2e", "Moved shapes keep their size")
@@ -742,7 +742,7 @@ def parallel_angle(r):
 def tri_angle(r):
     a, c = r.randint(35, 75), r.randint(35, 75); t = 180 - a - c
     if r.random() < .5:
-        return ask(f"Two angles inside a triangle are {a}° and {c}°. The third side is made longer. How many degrees is the angle outside, next to the third angle?", a + c, f"180 – {t}", accept=[f"{a + c}°"], wrong={t: "Gave the angle inside", 180 - a: "Used only one angle", 360 - a - c: "Used 360°"})
+        return ask(f"Two angles inside a triangle are {a}° and {c}°. One side is made longer past the third corner. How many degrees is the angle outside the triangle there?", a + c, f"180 – {t}", accept=[f"{a + c}°"], wrong={t: "Gave the angle inside", 180 - a: "Used only one angle", 360 - a - c: "Used 360°"})
     k = r.randint(2, 4); x = r.choice([n for n in range(15, 45) if (180 - (1 + k) * n) > 15]); w = 180 - (1 + k) * x; return ask(f"The angles of a triangle are x°, {k}x° and {w}°. What is x?", x, f"{k + 1}x = {180 - w}", wrong={k * x: "Gave the other angle", mixed(F(180, k + 1)): f"Left out the {w}°", mixed(F(180 - w, k)): f"Divided by {k}, not {k + 1}"})
 
 
@@ -807,7 +807,7 @@ def dist(r):
 @template("8.G.B.8", "de09df", "Distance on a map")
 def dist_map(r):
     a, c, e = r.choice([(3, 4, 5), (4, 3, 5), (6, 8, 10), (8, 6, 10)]); x, y = r.randint(0, 10 - a), r.randint(0, 10 - c); k = r.choice([1, 2, 5]); n = ["P", "Q"]; r.shuffle(n); p, q = ((x, y), (x + a, y + c)) if r.random() < .5 else ((x, y + c), (x + a, y)); _, work, w = _pyth(a, c, e, False)
-    return ask(f"Each square is {k} {'mile' if k == 1 else 'miles'} wide. How many miles is it from P to Q in a straight line?", e * k, f"{a} across and {c} up: {e} squares", wrong={(a + c) * k: "Went along the grid lines", **({e: "Counted squares, not miles"} if k > 1 else {e * e: "Did not take the square root"})}, figure={"kind": "graph", "x": [0, 10], "y": [0, 10], "square": True, "points": {n[0]: list(p), n[1]: list(q)}})
+    return ask(f"Each square is {k} {'mile' if k == 1 else 'miles'} wide. How many miles is it from P to Q in a straight line?", e * k, f"{a} across and {c} up: {e} squares", wrong={(a + c) * k: "Went along the grid lines", **({e: "Counted squares, not miles"} if k > 1 else {e * e: "Did not take the square root"})}, figure={"kind": "graph", "x": [0, 10], "y": [0, 10], "square": True, "blank": True, "points": {n[0]: list(p), n[1]: list(q)}})
 
 
 def _vol(r, kind, story, radius=False):
@@ -901,7 +901,7 @@ def rational(r):
     if k == 0:
         n = r.choice([x for x in range(11, 400) if x % 10]); p = r.choice([1, 2, 3]); v = D(n).scaleb(-p); f = F(n, 10 ** p); return ask(f"Write {dec(v)} as a fraction.", frac(f), f"{n}/{10 ** p}", accept=[f"{n}/{10 ** p}", mixed(f)], wrong={frac(F(n, 10 ** (p + 1))): "One zero too many on the bottom", frac(F(n, 10 ** (p - 1))): "One zero too few on the bottom"})
     if k == 1:
-        a, c = r.sample([2, 3, 4, 5, 6, 7, 8, 9], 2); return ask(f"Write √({a * a}/{c * c}) as a fraction.", frac(F(a, c)), "Take the root of the top and of the bottom", accept=[f"{a}/{c}"], wrong={frac(F(a * a, c)): "Took the root of the bottom only", frac(F(a, c * c)): "Took the root of the top only"})
+        a, c = r.choice([(a, c) for a in range(2, 10) for c in range(2, 10) if a % c]); return ask(f"Write √({a * a}/{c * c}) as a fraction.", frac(F(a, c)), "Take the root of the top and of the bottom", accept=[f"{a}/{c}"], wrong={frac(F(a * a, c)): "Took the root of the bottom only", frac(F(a, c * c)): "Took the root of the top only"})
     w, a, m = r.randint(1, 6), r.randint(1, 4), 5; return ask(f"{w} {a}/{m} = __/{m}. What goes in the blank?", w * m + a, f"{w} × {m} + {a}", wrong={w + a: "Added the whole number to the top", w * a: "Multiplied the whole number by the top", w * m: "Left out the top number"})
 
 

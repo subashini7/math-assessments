@@ -82,6 +82,13 @@ def _flat(c, shape, x, y, size, turn=0, fill=MID):
               for a, b in FLAT[shape]], fill)
 
 
+def _turned(shape, turn):
+    """How much smaller to draw a shape so that its corners stay inside its box when turned."""
+    t = math.radians(turn)
+    reach = max((max(abs(a * math.cos(t) - b * math.sin(t)), abs(a * math.sin(t) + b * math.cos(t))) for a, b in FLAT.get(shape, [])), default=0)
+    return min(1, .5 / reach) if turn and reach else 1
+
+
 @picture("flat")
 def _draw_flat(c, fig, fx, fy, fw, fh):
     """Flat shapes to name or compare. `items`: shape, and optionally label, turn
@@ -96,7 +103,7 @@ def _draw_flat(c, fig, fx, fy, fw, fh):
         if "x" in it:
             size, x, y = 26 * it.get("size", 1), fx + 14 + it["x"] * (fw - 28), fy + 16 + it["y"] * (fh - 30)
         else:
-            size = min(cw - 8, ch - 4 - lab) * it.get("size", 1)
+            size = min(cw - 8, ch - 4 - lab) * it.get("size", 1) * _turned(it["shape"], it.get("turn", 0))
             x, y = fx + (i % cols + .5) * cw, fy + fh - (i // cols + .5) * ch + lab / 2
         _flat(c, it["shape"], x, y, size, it.get("turn", 0), PALE)
         if lab:
@@ -436,7 +443,7 @@ def _draw_coins(c, fig, fx, fy, fw, fh):
         name, r = COINS[v]
         x, y = fx + 14 + (k % 4) * 27.5, top - (top - fy) * (k // 4 + .5) / rows
         c.setFillColor(PALE); c.circle(x, y, r, stroke=1, fill=1)
-        _text(c, x, y, name if fig.get("names") else f"{v}¢", 5.2 if fig.get("names") else 7)
+        _text(c, x, y, name if fig.get("names") else f"{v}¢", min(5.2, 5.2 * (2 * r - 3.5) / stringWidth(name, "Helvetica-Bold", 5.2)) if fig.get("names") else 7)
 
 
 def coins_total(fig):
@@ -611,6 +618,8 @@ def angles(rays, labels=(), names=(), protractor=False, note=None):
     if protractor:
         fig["protractor"], fig["margin"] = 1, 15
         parts += [{"text": (-1, 0)}, {"text": (0, 1)}]      # room for the whole half circle
+        if len(rays) == 2:
+            parts.append({"arc": [(0, 0), *rays], "r": 13})  # which side of the ray is meant
     if note:
         fig["note"] = note
     return fig
@@ -1006,39 +1015,6 @@ def _draw_graph(c, fig, fx, fy, fw, fh):
     _arrow(c, x0, ax, x0 + W + 4, ax, 4); _arrow(c, ay, y0, ay, y0 + H + 4, 4)
     c.setFont("Helvetica-Oblique", 7); c.setFillColor(colors.black)
     c.drawString(x0 + W + 5, ax - 2, names[0]); c.drawString(ay + 4, y0 + H + 3, names[1])
-    if not fig.get("blank"):
-        size, every = 5.6, fig.get("label_every")
-        need = lambda n, span, room: next(k for k in (1, 2, 4, 5, 10) if span / n * k >= room)
-        ex = every or need(nx, W, max(stringWidth(str(v), "Helvetica", size) for v in (xa, xb)) + 3)
-        ey = every or need(ny, H, 7)
-        show = lambda v: str(round(v, 6)).replace("-", "–")
-        # Along each axis, numbers go on the side with less of the curves in the way.
-        dots = [(X(a), Y(b)) for a, b in list(fig.get("dots", [])) + list(fig.get("points", {}).values())]
-        blockers = taken + 8 * dots
-        inway = lambda at: sum(abs(q[0] - a) < 5 and abs(q[1] - b) < 3.5 for a, b in at for q in blockers)
-        xv = [v for k in range(int(nx) + 1) if (v := xa + k * xs) and round(v / xs) % ex == 0]
-        yv = [v for k in range(int(ny) + 1) if (v := ya + k * ys) and round(v / ys) % ey == 0
-              and (v < yb or xa >= 0)]                     # the axis name is beside the top one
-        # The negative and the positive half of an axis each choose for themselves.
-        def choose(values, one, other):
-            return {v: other if sum(inway([other(w)]) for w in half) < sum(inway([one(w)]) for w in half) else one
-                    for half in ([w for w in values if w < 0], [w for w in values if w > 0]) for v in half}
-        xat = choose(xv, lambda v: (X(v), ax - 5), (lambda v: (X(v), ax - 5)) if ya >= 0 else lambda v: (X(v), ax + 5))
-        yat = choose(yv, lambda v: (ay - 5, Y(v)), (lambda v: (ay - 5, Y(v))) if xa >= 0 else lambda v: (ay + 5, Y(v)))
-
-        def halo(x, y, s, align):                        # printed over the grid, so clear behind it
-            s = show(s); w = stringWidth(s, "Helvetica", size)
-            left = x - w / 2 if align == "c" else x - w if align == "r" else x
-            c.setFillColor(colors.white); c.setFillAlpha(.85); c.rect(left - .4, y - 2.4, w + .8, 4.9, stroke=0, fill=1); c.setFillAlpha(1)
-            _text(c, x, y, s, size, bold=False, align=align)
-            taken.extend((left + w * k / 2, y + d) for k in (0, 1, 2) for d in (-2, 2) for _ in range(3))
-        for v in xv:
-            halo(X(v), xat[v](v)[1], v, "c")
-        if xa == 0 and ya >= 0:
-            halo(X(0), ax - 5, 0, "c")
-        for v in yv:
-            left = yat[v](v)[0] < ay
-            halo(ay + (-2 if left else 2), Y(v), v, "r" if left else "l")
     c.saveState(); c.clipPath(clip, stroke=0, fill=0)
     c.setLineWidth(1.2)
     for cv in fig.get("curves", []):
@@ -1068,6 +1044,42 @@ def _draw_graph(c, fig, fx, fy, fw, fh):
         c.circle(X(h), Y(k), W * r / (xb - xa), stroke=1, fill=0)
     c.restoreState()
 
+    # After the curves, so that none of them is drawn through a number.
+    if not fig.get("blank"):
+        size, every = 5.6, fig.get("label_every")
+        need = lambda n, span, room: next(k for k in (1, 2, 4, 5, 10) if span / n * k >= room)
+        ex = every or need(nx, W, max(stringWidth(str(v), "Helvetica", size) for v in (xa, xb)) + 3)
+        ey = every or need(ny, H, 7)
+        show = lambda v: str(round(v, 6)).replace("-", "–")
+        # Along each axis, numbers go on the side with less of the curves in the way.
+        dots = [(X(a), Y(b)) for a, b in list(fig.get("dots", [])) + list(fig.get("points", {}).values())]
+        blockers = taken + 8 * dots
+        inway = lambda at: sum(abs(q[0] - a) < 5 and abs(q[1] - b) < 3.5 for a, b in at for q in blockers)
+        xv = [v for k in range(int(nx) + 1) if (v := xa + k * xs) and round(v / xs) % ex == 0]
+        yv = [v for k in range(int(ny) + 1) if (v := ya + k * ys) and round(v / ys) % ey == 0
+              and (v < yb or xa >= 0)]                     # the axis name is beside the top one
+        # The negative and the positive half of an axis each choose for themselves.
+        def choose(values, one, other):
+            side = {v: other if sum(inway([other(w)]) for w in half) < sum(inway([one(w)]) for w in half) else one
+                    for half in ([w for w in values if w < 0], [w for w in values if w > 0]) for v in half}
+            # One that is still in the way of a curve moves by itself.
+            return {v: min((f, other, one), key=lambda g: inway([g(v)])) for v, f in side.items()}
+        xat = choose(xv, lambda v: (X(v), ax - 5), (lambda v: (X(v), ax - 5)) if ya >= 0 else lambda v: (X(v), ax + 5))
+        yat = choose(yv, lambda v: (ay - 5, Y(v)), (lambda v: (ay - 5, Y(v))) if xa >= 0 else lambda v: (ay + 5, Y(v)))
+
+        def halo(x, y, s, align):                        # printed over the grid, so clear behind it
+            s = show(s); w = stringWidth(s, "Helvetica", size)
+            left = x - w / 2 if align == "c" else x - w if align == "r" else x
+            c.setFillColor(colors.white); c.setFillAlpha(.85); c.rect(left - .4, y - 2.4, w + .8, 4.9, stroke=0, fill=1); c.setFillAlpha(1)
+            _text(c, x, y, s, size, bold=False, align=align)
+            taken.extend((left + w * k / 2, y + d) for k in (0, 1, 2) for d in (-2, 2) for _ in range(3))
+        for v in xv:
+            halo(X(v), xat[v](v)[1], v, "c")
+        if xa == 0 and ya >= 0:
+            halo(X(0), ax - 5, 0, "c")
+        for v in yv:
+            left = yat[v](v)[0] < ay
+            halo(ay + (-2 if left else 2), Y(v), v, "r" if left else "l")
     if fig.get("on_line"):                               # each letter in a circle on its own line
         def spots(cv):
             for k in range(6, 115):

@@ -618,18 +618,19 @@ def how_many_fit(r):
 
 
 FST = [("feet of ribbon", "bow", "bows"), ("cups of rice", "serving", "servings"), ("pounds of nuts", "bag", "bags"), ("yards of cloth", "hat", "hats")]
+ONE = {"feet": "foot", "cups": "cup", "pounds": "pound", "yards": "yard"}
 
 
 @template("6.NS.A.1", "133abb", "Dividing stories with fractions")
 def fdiv_story(r):
     x, y, n = _groups(r); t, one, many = r.choice(FST); who = r.choice(KIDS)
-    return ask(f"{who} has {mixed(x)} {t}. Each {one} takes {frac(y)}. How many {many} is that?", n, f"{mixed(x)} ÷ {frac(y)}", wrong={**_fdiv_wrong(x, y), n + 1: "One too many", n - 1: "One too few"})
+    return ask(f"{who} has {mixed(x)} {t}. Each {one} takes {frac(y)} {ONE[t.split()[0]]}. How many {many} is that?", n, f"{mixed(x)} ÷ {frac(y)}", wrong={**_fdiv_wrong(x, y), n + 1: "One too many", n - 1: "One too few"})
 
 
 @template("6.NS.A.1", "b15981", "Choose the division for a story")
 def fdiv_eq(r):
     x, y, n = _groups(r); t, one, many = r.choice(FST)
-    return choose(r, f"There are {mixed(x)} {t}. Each {one} takes {frac(y)}. Which finds the number of {many}?", f"{mixed(x)} ÷ {frac(y)}", {f"{mixed(x)} × {frac(y)}": "Multiplied where the story divides", f"{frac(y)} ÷ {mixed(x)}": "Divided the wrong way round"}, "")
+    return choose(r, f"There are {mixed(x)} {t}. Each {one} takes {frac(y)} {ONE[t.split()[0]]}. Which finds the number of {many}?", f"{mixed(x)} ÷ {frac(y)}", {f"{mixed(x)} × {frac(y)}": "Multiplied where the story divides", f"{frac(y)} ÷ {mixed(x)}": "Divided the wrong way round"}, "")
 
 
 def _ldiv(r, lo, hi):
@@ -886,7 +887,7 @@ def say_ratio(r):
     while gcd(a, b) > 1:
         a, b = r.sample(range(2, 8), 2)
     k = r.randint(2, 6)
-    return choose(r, f"There are {a * k} {x} and {b * k} {y}. Which is true?", f"For every {a} {x} there are {b} {y}", {f"For every {b} {x} there are {a} {y}": "Swapped the two numbers", f"There are {abs(b - a)} more {y if b > a else x} for every one": "Subtracted instead of comparing as a ratio"}, f"Divide both by {k}")
+    return choose(r, f"There are {a * k} {x} and {b * k} {y}. Which is true?", f"{a} {x} for every {b} {y}", {f"{b} {x} for every {a} {y}": "Swapped the two numbers", f"{abs(b - a)} more {y if b > a else x} for every one": "Subtracted instead of comparing as a ratio"}, f"Divide both by {k}")
 
 
 @template("6.RP.A.1", "ff2575", "Equal ratios")
@@ -1009,7 +1010,7 @@ def statistical(r):
     one = [f"How old is {who}?", "How many days are in May?", "How many legs does a spider have?", f"How tall is {who}'s door?"]
     a, b = r.choice([(1, 2), (2, 1)]); o = [(x, 1) for x in r.sample(vary, a)] + [(x, 0) for x in r.sample(one, b)]; r.shuffle(o)
     good = pick_letters([x for x, y in zip("ABC", o) if y[1]])
-    return ask(f"Which need data from many people? Write all the letters. {' '.join(f'{x}: {y[0]}' for x, y in zip('ABC', o))}", good, "The answers would vary", wrong={pick_letters([x for x in "ABC" if x not in good]): "Picked a question with one answer", "ABC": "Chose every question"})
+    return ask(f"Which need data from many people? Write all the letters. {listed([y[0] for y in o])}", good, "The answers would vary", wrong={pick_letters([x for x in "ABC" if x not in good]): "Picked a question with one answer", "ABC": "Chose every question"})
 
 
 def _dots(vals, name="", lo=None, hi=None):
@@ -1048,7 +1049,7 @@ def centre(r):
         v = [m + r.randint(-5, 5) for _ in range(n - 1)]; last = m * n - sum(v)
         if last > 0 and abs(last - m) < 9 and len(set(v)) > 1:
             break
-    return ask(f"{n} scores have a mean of {m}. {', '.join(map(str, v[:-1]))} and {v[-1]} are {n - 1} of them. What is the other score?", last, f"{m} × {n} – {sum(v)}", wrong={m: "Gave the mean", mixed(F(sum(v), n - 1)): "Found the mean of the scores given", m * n: "Found the total and stopped"})
+    return ask(f"{n} scores have a mean of {m}. The first {n - 1} are {', '.join(map(str, v[:-1]))} and {v[-1]}. What is the other score?", last, f"{m} × {n} – {sum(v)}", wrong={m: "Gave the mean", mixed(F(sum(v), n - 1)): "Found the mean of the scores given", m * n: "Found the total and stopped"})
 
 
 @template("6.SP.A.3", "d6f0d3", "One number for the spread")

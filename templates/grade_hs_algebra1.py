@@ -85,8 +85,8 @@ def f_abs(r, q):
 
 
 def f_exp(r, q):
-    a, k, n = r.choice([10, 20, 50, 100, 200]), r.choice([2, 3]), r.randint(3, 6); T = a * k ** n; u = r.choice([("bacteria", "hour"), ("followers", "week")]); e = 0
-    return dict(s=f"{a} {u[0]} {'double' if k == 2 else 'triple'} every {u[1]}.", n=f"t is the {u[1]}s until there are {'at least ' if q else ''}{big(T)}", L=f"{a} × {up(k, 't')}", R=big(T), g=GE, q=f"After how many {u[1]}s are there {'at least ' if q else ''}{big(T)}?", v=n, w={s(F(T, a * k)): "Multiplied by the number of times instead of raising to a power", n + 1: "Counted the start as one", T // a: "Did not turn it into a power"}, bad=[f"{a} + {up(k, 't')}", f"{a} × {k}t"])
+    a, k, n = r.choice([10, 20, 50, 100, 200]), r.choice([2, 3]), r.randint(3, 6); T = a * k ** n; u = r.choice([("bacteria", "hour"), ("fans", "week")]); e = 0
+    return dict(s=f"{a} {u[0]} {'double' if k == 2 else 'triple'} every {u[1]}.", n=f"In t {u[1]}s there are {'at least ' if q else ''}{big(T)}", L=f"{a} × {up(k, 't')}", R=big(T), g=GE, q=f"After how many {u[1]}s are there {'at least ' if q else ''}{big(T)}?", v=n, w={s(F(T, a * k)): "Multiplied by the number of times instead of raising to a power", n + 1: "Counted the start as one", T // a: "Did not turn it into a power"}, bad=[f"{a} + {up(k, 't')}", f"{a} × {k}t"])
 
 
 def f_inv(r, q):
@@ -172,7 +172,7 @@ for k, p, nm in [("abs", "07d9aa", "absolute value"), ("exp", "89b787", "exponen
 @template("HSA-CED.A.3", "fb4797 a8ea88 0cf802", "Choose two equations for a story")
 def sys_eq(r):
     a, c = r.sample(range(3, 15), 2); x, y = r.randint(5, 30), r.randint(5, 30); t = r.choice([("adult", "child"), ("front", "back")])
-    return pick(r, f"{x + y} tickets cost ${a * x + c * y}. {t[0].capitalize()} tickets (x) are ${a} and {t[1]} tickets (y) are ${c}. {nb(f'x + y = {x + y}')} and", f"{a}x + {c}y = {a * x + c * y}", {f"{c}x + {a}y = {a * x + c * y}": "Swapped the prices", f"{a}x + {c}y = {x + y}": "Used the number of tickets, not the money"})
+    return pick(r, f"{x + y} tickets cost ${a * x + c * y}. {t[0].capitalize()} tickets (x) are ${a} and {t[1]} tickets (y) are ${c}. One equation is {nb(f'x + y = {x + y}')}. Which is the other?", f"{a}x + {c}y = {a * x + c * y}", {f"{c}x + {a}y = {a * x + c * y}": "Swapped the prices", f"{a}x + {c}y = {x + y}": "Used the number of tickets, not the money"})
 
 
 @template("HSA-CED.A.3", "603077 770f05 857eb8", "Choose an inequality for a limit")
@@ -217,7 +217,7 @@ def re_lin(r):
 
 @template("HSA-CED.A.4", "f52a67", "Solve a formula with a square")
 def re_quad(r):
-    R2, v2, t2 = up("r", 2), up("v", 2), up("t", 2); return _re(r, [(f"A = π{R2}", "r", "r = √(A ÷ π)", ["r = √A ÷ π", "r = A ÷ 2π"]), (f"d = 16{t2}", "t", "t = √(d ÷ 16)", ["t = √d ÷ 16", "t = d ÷ 32"]), (f"V = π{R2}h", "r", "r = √(V ÷ πh)", ["r = √V ÷ πh", "r = V ÷ 2πh"]), (f"E = m{v2} ÷ 2", "v", "v = √(2E ÷ m)", ["v = √(E ÷ 2m)", "v = 2E ÷ m"]), (f"a = {up('b', 2)} + c", "b", "b = √(a – c)", ["b = √a – c", "b = √(a + c)"])])
+    R2, v2, t2 = up("r", 2), up("v", 2), up("t", 2); return _re(r, [(f"A = π{R2}", "r", "r = √(A ÷ π)", ["r = √A ÷ π", "r = A ÷ (2π)"]), (f"d = 16{t2}", "t", "t = √(d ÷ 16)", ["t = √d ÷ 16", "t = d ÷ 32"]), (f"V = π{R2}h", "r", "r = √(V ÷ (πh))", ["r = √V ÷ (πh)", "r = V ÷ (2πh)"]), (f"E = m{v2} ÷ 2", "v", "v = √(2E ÷ m)", ["v = √(E ÷ (2m))", "v = 2E ÷ m"]), (f"a = {up('b', 2)} + c", "b", "b = √(a – c)", ["b = √a – c", "b = √(a + c)"])])
 
 
 @template("HSA-CED.A.4", "6b6ac5", "Solve a formula with a power")
@@ -421,8 +421,8 @@ def fg_table(r):
 
 @template("HSA-REI.D.11", "9c7b2e", "What f(x) = g(x) means in a story")
 def fg_mean(r):
-    x = r.randint(3, 12); t = r.choice([("cost of x months at gym A and gym B", "months", "the gyms cost the same"), ("height of plant A and plant B after x weeks", "weeks", "the plants are the same height"), ("money two friends have after x weeks", "weeks", "they have the same money")])
-    return pick(r, f"f(x) and g(x) are the {t[0]}. f(x) = g(x) has the solution x = {x}. What does that tell you?", f"After {x} {t[1]} {t[2]}", {f"Both are {x}": "Took x as the value", f"They differ by {x}": "Took x as the difference"})
+    x = r.randint(3, 12); t = r.choice([("cost of x months at gym A and gym B", "months"), ("height of plant A and plant B after x weeks", "weeks"), ("savings of Ana and Ben after x weeks", "weeks")])
+    return pick(r, f"f(x) and g(x) are the {t[0]}. f(x) = g(x) has the solution x = {x}. What does it mean?", f"Equal after {x} {t[1]}", {f"Both equal {x}": "Took x as the value", f"{x} apart": "Took x as the difference"})
 
 
 # ---- What parts of an expression mean
@@ -446,10 +446,10 @@ for k, (p, f) in PARTS.items():
     reg("HSA-SSE.A.1.a", p, f"Read part of an expression: {dict(piece='piecewise', poly='polynomial', quad='quadratic', rat='rational', trig='right triangle', sqrt='square root', exp='exponential', any='two letters', inv='inverse variation').get(k, k)}", f"part_{k}")(_part(f))
 
 DEC = {"exp": ("878b41", lambda a, c, r: [(f"${100 * a} grows to {100 * a} × {up(f'1.0{c}', 'n')} after n years.", f"1.0{c}", f"it grows {c}% a year", [f"it grows ${c} a year", f"it grows 1.0{c}% a year"]), (f"{100 * a} × {up('0.9', 't')} grams are left after t hours.", "0.9", "10% goes each hour", ["90% goes each hour", "0.9 grams go each hour"])]),
-       "any": ("e1bd7d", lambda a, c, r: [(f"A shop sells {100 * a} – {c}p mugs at p dollars each. It takes in p({100 * a} – {c}p).", f"{100 * a} – {c}p", "the mugs sold", ["the money taken in", "the price of a mug"]), (f"A cylinder's volume is π{up('r', 2)}h.", f"π{up('r', 2)}", "the area of its base", ["its height", "the distance around its base"])]),
-       "lin": ("b829c1", lambda a, c, r: [(f"{a} friends each buy a ticket for t dollars and a ${c} snack. They pay {a}(t + {c}).", f"t + {c}", "what one friend pays", ["what they all pay", "the price of a ticket"]), (f"You work h hours and rest for {c}. You are paid {10 + a}(h – {c}).", f"h – {c}", "the hours you are paid for", ["your pay", "the hours you rest"])]),
-       "quad": ("f69306", lambda a, c, r: [(f"A ball's height is –16{up(f'(t – {a})', 2)} + {20 * c}.", f"{20 * c}", "its greatest height", ["its height at the start", "when it is highest"]), (f"A frame {c} cm wide goes round a picture x cm square. The whole is {up(f'(x + {2 * c})', 2)}.", f"x + {2 * c}", "the side of the whole thing", ["the area of the frame", "the side of the picture"])]),
-       "sqrt": ("d9cf4e", lambda a, c, r: [(f"Two walls are x and {a} feet. The line between their ends is √({up('x', 2)} + {a * a}).", f"{a * a}", f"the square of the {a}-foot wall", ["the length of a wall", "the area of the room"]), (f"A square holds {a} equal tiles of area A. Its side is √({a}A).", f"{a}A", "the area of the square", ["the side of the square", "the side of a tile"])])}
+       "any": ("e1bd7d", lambda a, c, r: [(f"{100 * a} – {c}p mugs sell at p dollars each. That brings in p({100 * a} – {c}p).", f"{100 * a} – {c}p", "the mugs sold", ["the money taken in", "the price of a mug"]), (f"A cylinder's volume is π{up('r', 2)}h.", f"π{up('r', 2)}", "the area of its base", ["its height", "the distance around its base"])]),
+       "lin": ("b829c1", lambda a, c, r: [(f"{a} friends each buy a t-dollar ticket and a ${c} snack. They pay {a}(t + {c}).", f"t + {c}", "what one friend pays", ["what they all pay", "the price of a ticket"]), (f"You are at work h hours, {c} of them resting. You are paid {10 + a}(h – {c}).", f"h – {c}", "the hours you are paid for", ["your pay", "the hours you rest"])]),
+       "quad": ("f69306", lambda a, c, r: [(f"A ball's height is –16{up(f'(t – {a})', 2)} + {20 * c}.", f"{20 * c}", "its greatest height", ["its height at the start", "when it is highest"]), (f"A picture x cm square has a {c} cm frame. The whole is {up(f'(x + {2 * c})', 2)}.", f"x + {2 * c}", "the side of the whole thing", ["the area of the frame", "the side of the picture"])]),
+       "sqrt": ("d9cf4e", lambda a, c, r: [(f"Walls of x and {a} feet meet. Their ends are √({up('x', 2)} + {a * a}) feet apart.", f"{a * a}", f"the square of the {a}-foot wall", ["the length of a wall", "the area of the room"]), (f"A square holds {a} equal tiles of area A. Its side is √({a}A).", f"{a}A", "the area of the square", ["the side of the square", "the side of a tile"])])}
 for k, (p, f) in DEC.items():
     reg("HSA-SSE.A.1.b", p, f"See a part as one thing: {dict(exp='exponential', any='products', lin='linear', quad='quadratic', sqrt='square root')[k]}", f"whole_{k}")(_part(f))
 

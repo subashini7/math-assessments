@@ -660,8 +660,8 @@ def draw_figure(c, fig, fx, fy, fw, fh):
             x, y = pt(k / 12, r - 9)
             c.drawCentredString(x, y - 2.5, str(k))
         c.setLineCap(1)
-        c.setLineWidth(2.2); c.line(cx, cy, *pt((fig["hour"] % 12 + fig["minute"] / 60) / 12, r * 0.46))
-        c.setLineWidth(1.0); c.line(cx, cy, *pt(fig["minute"] / 60, r - 4.5))
+        c.setLineWidth(2.2); c.line(cx, cy, *pt((fig["hour"] % 12 + fig["minute"] / 60) / 12, r * 0.38))
+        c.setLineWidth(1.0); c.line(cx, cy, *pt(fig["minute"] / 60, r - 14))          # short of the numbers
         c.circle(cx, cy, 1.6, stroke=0, fill=1)
     elif kind == "fractions":
         # One bar or circle per model, the same size, so they share a whole.

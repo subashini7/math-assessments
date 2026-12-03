@@ -76,7 +76,7 @@ def div_fact(r):
 
 @template("HSA-APR.D.6", "f46407", "Divide by one term")
 def div_mono(r):
-    k = r.randint(2, 6); q = [r.randint(1, 5), signed(r, 1, 6), signed(r, 1, 6)]; i = r.choice([1, 2]); return ask(f"{nb(f'({poly([k * x for x in q] + [0])})')} ÷ {nb(f'{k}x')} = {nb(poly(q, blank=i))}. What goes in the blank?", s(q[i]), f"{s(k * q[i])} ÷ {k}", wrong={s(k * q[i]): "Did not divide this term", s(-q[i]): "Wrong sign", s(k * q[i] - k): "Subtracted instead of dividing"})
+    k = r.randint(2, 6); q = [r.randint(1, 5), signed(r, 1, 6), signed(r, 1, 6)]; i = r.choice([1, 2]); return ask(f"{nb(f'({poly([k * x for x in q] + [0])})')} ÷ {nb(f'({k}x)')} = {nb(poly(q, blank=i))}. What goes in the blank?", s(q[i]), f"{s(k * q[i])} ÷ {k}", wrong={s(k * q[i]): "Did not divide this term", s(-q[i]): "Wrong sign", s(k * q[i] - k): "Subtracted instead of dividing"})
 
 
 def _rsum(r, sub_, kind):
@@ -94,7 +94,7 @@ for p, sb, kd, nm, key in [("723966", 0, "same", "Add over the same bottom", "ra
 
 
 def _rone(r, sub_):
-    a, c, m = r.randint(2, 9), r.randint(1, 9), r.randint(2, 6); v = a * m - c if sub_ else a * m + c; x = r.choice("xny"); return ask(f"{nb(f'{a} ÷ {x} {chr(8211) if sub_ else chr(43)} {c} ÷ {m}{x} = __ ÷ {m}{x}')}. What goes in the blank?", s(v), f"{a} ÷ {x} is {a * m} ÷ {m}{x}", wrong={s(a - c if sub_ else a + c): "Did not make the bottoms the same", s(a * m + c if sub_ else a * m - c): "Used the wrong operation", a * m: "Left out the second part"})
+    a, c, m = r.randint(2, 9), r.randint(1, 9), r.randint(2, 6); v = a * m - c if sub_ else a * m + c; x = r.choice("xny"); return ask(f"{nb(f'{a} ÷ {x} {chr(8211) if sub_ else chr(43)} {c} ÷ ({m}{x}) = __ ÷ ({m}{x})')}. What goes in the blank?", s(v), f"{a} ÷ {x} is {a * m} ÷ ({m}{x})", wrong={s(a - c if sub_ else a + c): "Did not make the bottoms the same", s(a * m + c if sub_ else a * m - c): "Used the wrong operation", a * m: "Left out the second part"})
 
 
 reg("HSA-APR.D.7", "6b7a6d", "Add and make the bottoms the same", "radd_x")(lambda r: _rone(r, 0))
@@ -150,7 +150,7 @@ def rat_eq(r):
 
 @template("HSA-SSE.B.4", "d65da6", "Sum of a geometric series")
 def geo_sum(r):
-    a, k, n = r.randint(1, 9), r.choice([2, 3]), r.randint(4, 7); n = min(n, 6) if k == 3 else n; v = a * (k ** n - 1) // (k - 1); t = r.choice([f"You save ${a} in week 1 and {'twice' if k == 2 else 'three times'} as much each week as the week before. How many dollars in all after {n} weeks?", f"{a} people get a message. Each hour {'twice' if k == 2 else 'three times'} as many new people get it as the hour before. How many in all, counting {n} hours?"]); return ask(t, big(v), f"{a} × ({k}^{n} – 1)" + (" ÷ 2" if k == 3 else ""), wrong={big(a * k ** (n - 1)): "Gave only the last one", big(a * k ** n): "Raised to the power but did not add", big(a * n * k): "Multiplied everything"})
+    a, k, n = r.randint(1, 9), r.choice([2, 3]), r.randint(4, 7); n = min(n, 6) if k == 3 else n; v = a * (k ** n - 1) // (k - 1); t = r.choice([f"You save ${a} in week 1 and {'twice' if k == 2 else 'three times'} as much each week as the week before. How many dollars in all after {n} weeks?", f"In hour 1, {a} people get a message. Each hour {'twice' if k == 2 else 'three times'} as many new people get it as the hour before. How many in all after {n} hours?"]); return ask(t, big(v), f"{a} × ({k}^{n} – 1)" + (" ÷ 2" if k == 3 else ""), wrong={big(a * k ** (n - 1)): "Gave only the last one", big(a * k ** n): "Raised to the power but did not add", big(a * n * k): "Multiplied everything"})
 
 
 # ---- Functions of functions, and inverses
@@ -313,7 +313,7 @@ def ref_angle(r):
 
 @template("HSF-TF.A.2", "e748e3", "Points on the unit circle")
 def uc_point(r):
-    a, c, e = r.choice([(3, 4, 5), (4, 3, 5), (5, 12, 13), (12, 5, 13), (8, 15, 17), (15, 8, 17)]); x, y = r.choice([1, -1]) * F(a, e), r.choice([1, -1]) * F(c, e); k = r.random() < .5; deg = math.degrees(math.atan2(float(y), float(x))) % 360; deg = max(20, min(340, round(deg))); return ask(f"What is {'sin' if k else 'cos'} x?", s(y if k else x), "The y of the point" if k else "The x of the point", wrong={s(x if k else y): "Mixed up x and y", s(-(y if k else x)): "Wrong sign"}, figure=pictures.unit_circle(deg, "x", f"({s(x)}, {s(y)})"))
+    a, c, e = r.choice([(3, 4, 5), (4, 3, 5), (5, 12, 13), (12, 5, 13), (8, 15, 17), (15, 8, 17)]); x, y = r.choice([1, -1]) * F(a, e), r.choice([1, -1]) * F(c, e); k = r.random() < .5; deg = math.degrees(math.atan2(float(y), float(x))) % 360; deg = max(20, min(340, round(deg))); return ask(f"What is {'sin' if k else 'cos'} x?", s(y if k else x), "The y of the point" if k else "The x of the point", wrong={s(x if k else y): "Mixed up x and y", s(-(y if k else x)): "Wrong sign"}, figure=pictures.unit_circle(deg, "x", "P") | {"note": f"P is ({s(x)}, {s(y)})"})
 
 
 @template("HSF-TF.B.5", "85483a", "Numbers of a wave")
@@ -341,7 +341,7 @@ def _con(r, kind):
 
 @template("HSG-GPE.A.3.1", "1e4929", "Which curve")
 def conic(r):
-    k = r.sample(["circle", "ellipse", "parabola", "hyperbola"], 3); return pick(r, f"Which is {'an' if k[0] == 'ellipse' else 'a'} {k[0]}?", _con(r, k[0]), {_con(r, x): f"That is {'an' if x == 'ellipse' else 'a'} {x}" for x in k[1:]})
+    k = r.sample(["circle", "ellipse", "parabola", "hyperbola"], 3); k = ["ellipse", "parabola", "hyperbola"] if k[0] == "ellipse" else k; return pick(r, f"Which is {'an' if k[0] == 'ellipse' else 'a'} {k[0]}?", _con(r, k[0]), {_con(r, x): f"That is {'an' if x == 'ellipse' else 'a'} {x}" for x in k[1:]})
 
 
 @template("HSG-GPE.A.3.1", "967536", "Find the center of a curve")
@@ -384,5 +384,5 @@ def cn_fac(r):
 def fta(r):
     n = r.randint(3, 8); a = signed(r, 2, 9); e = poly([r.randint(1, 5)] + [0] * (n - 2) + [a, signed(r, 1, 9)]); k = r.randrange(2)
     if k:
-        re_ = r.choice([x for x in range(n % 2, n + 1, 2)]); return ask(f"A polynomial of degree {n} with real numbers has {re_} real zeros, counting repeats. How many of its zeros are not real?", n - re_, f"{n} zeros in all", wrong={n: "Gave all the zeros", re_: "Gave the real ones"} if n - re_ != re_ else {n: "Gave all the zeros"})
+        re_ = r.choice([x for x in range(n % 2, n + 1, 2)]); return ask(f"A polynomial of degree {n} with real coefficients has {re_} real zeros, counting repeats. How many of its zeros are not real?", n - re_, f"{n} zeros in all", wrong={n: "Gave all the zeros", re_: "Gave the real ones"} if n - re_ != re_ else {n: "Gave all the zeros"})
     return ask(f"How many complex zeros does {nb(e)} have, counting repeats?", n, "As many as its highest power", wrong={n - 1: "One too few", 3: "Counted the terms", 2: "Took it as a quadratic"})

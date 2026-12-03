@@ -218,7 +218,7 @@ def time_two(r):
     who = r.choice(KIDS); k = r.randrange(3)
     if k == 0:
         n, m, c = r.randint(3, 6), 5 * r.randint(3, 9), 5 * r.randint(1, 6)
-        return ask(f"{who} reads for {m} minutes on each of {n} days, then {c} more on Saturday. How many minutes is that?", n * m + c, f"{n} × {m} + {c}", wrong={n * m: f"Left out the {c}", n + m + c: "Added all the numbers"})
+        return ask(f"{who} reads for {m} minutes on each of {n} days, then {c} more minutes on Saturday. How many minutes is that?", n * m + c, f"{n} × {m} + {c}", wrong={n * m: f"Left out the {c}", n + m + c: "Added all the numbers"})
     if k == 1:
         h, a, b = r.randint(2, 4), 5 * r.randint(4, 12), 5 * r.randint(3, 9)
         return ask(f"A class lasts {h} hours. {a} minutes are for reading and {b} for games. How many minutes are left?", 60 * h - a - b, f"{60 * h} – {a} – {b}", wrong={60 * h - a: "Left out the games", 100 * h - a - b: "Used 100 minutes in an hour", a + b: "Found the time used, not what is left"})
@@ -1024,8 +1024,8 @@ def _steps(r, kind):
             return f"{who} has {big(n + c)} {t}, gives away {c} and puts the rest equally in {d} bags.", "How many are in each?", q, f"({n + c} – {c}) ÷ {d}", "Each bag has n", {n: "Stopped after subtracting", n - d: "Subtracted again instead of dividing"}, [f"({n + c} + {c}) ÷ {d}", f"({n + c} – {c}) × {d}"]
         c = r.randint(5, 60)
         return f"{who} shares {big(n)} {t} equally between {d} friends. Each friend already had {c}.", "How many does each have now?", q + c, f"{n} ÷ {d} + {c}", "Each friend has n now", {q: "Stopped after dividing", n + c: "Did not share them out"}, [f"{n} ÷ {d} – {c}", f"({n} + {c}) ÷ {d}"]
-    a, b, c = r.randint(1200, 9800), r.randint(400, 4500), r.randint(200, 1100); u = r.choice([("people", "A town has", "people. {} move in and {} move away."), ("books", "A library has", "books. It buys {} and gives away {}.")])
-    return f"{u[1]} {big(a)} {u[2].format(big(b), big(c))}", f"How many {u[0]} are there now?", a + b - c, f"{a} + {b} – {c}", f"There are n {u[0]} now", {big(a + b): "Stopped after adding", big(a + b + c): "Added all the numbers", **({big(a - b - c): "Subtracted both"} if a > b + c else {})}, [f"{a} + {b} + {c}", f"{a} – {b} – {c}"]
+    a, b, c = r.randint(1200, 9800), r.randint(400, 4500), r.randint(200, 1100); u = r.choice([("people", "A town has", "people. {} move in and {} move away."), ("books", "A library has", "books, buys {} and gives away {}.")])
+    return f"{u[1]} {big(a)} {u[2].format(big(b), big(c))}", f"How many {u[0]} are there now?", a + b - c, f"{a} + {b} – {c}", "Now it has n", {big(a + b): "Stopped after adding", big(a + b + c): "Added all the numbers", **({big(a - b - c): "Subtracted both"} if a > b + c else {})}, [f"{a} + {b} + {c}", f"{a} – {b} – {c}"]
 
 
 def _solve(r, kind):

@@ -342,7 +342,7 @@ def v_scmag(r):
 
 @template("HSN-VM.B.5.b", "ff2626", "Direction after multiplying")
 def v_scdir(r):
-    d, k = 10 * r.randint(0, 17), r.choice([2, 3, 5, -1, -2, -4]); v = d if k > 0 else d + 180; return ask(f"v points at {d}°. At how many degrees does {s(k) if k != -1 else '–'}v point?", v, "The same way" if k > 0 else "The opposite way: 180° round", accept=[f"{v}°"], wrong={d + 180 if k > 0 else d: "Turned it round" if k > 0 else "Did not turn it round", k * d: "Multiplied the angle"})
+    d, k = 10 * r.randint(0, 17), r.choice([2, 3, 5, -1, -2, -4]); v = d if k > 0 else d + 180; return ask(f"v points at {d}°. At how many degrees, from 0 to 360, does {s(k) if k != -1 else '–'}v point?", v, "The same way" if k > 0 else "The opposite way: 180° round", accept=[f"{v}°"], wrong={d + 180 if k > 0 else d: "Turned it round" if k > 0 else "Did not turn it round", k * d: "Multiplied the angle"})
 
 
 # ---- Matrices
@@ -451,7 +451,7 @@ def m_area(r):
 
 
 # ---- Studies and normal curves
-KIND = {"survey": ["200 voters picked at random are asked how they will vote", "50 students picked at random are asked what they read", "Every 20th shopper is asked how far they drove"], "experiment": ["Half of 40 patients, picked at random, get a new pill", "20 plots, picked at random, get a new plant food", "Half a class, picked at random, studies with music"], "observation": ["Researchers compare people who already drink coffee with people who do not", "Someone counts birds in two parks for a year", "Doctors follow smokers and non-smokers for 20 years"]}
+KIND = {"survey": ["200 voters picked at random are asked how they will vote", "50 students picked at random are asked what they read", "Every 20th shopper is asked how far they drove"], "experiment": ["Half of 40 patients, picked at random, get a new pill", "20 plots, picked at random, get a new plant food", "Half a class, picked at random, studies with music"], "observation": ["Researchers compare coffee drinkers with other people", "Someone counts birds in two parks for a year", "Doctors follow smokers and non-smokers for 20 years"]}
 
 
 @template("HSS-IC.B.3", "1797f8", "Survey, experiment or just watching")
@@ -477,7 +477,7 @@ def normal(r):
 
 @template("HSS-ID.A.4", "8bfad8", "Does it look normal")
 def is_normal(r):
-    g = r.choice(["heights of 1,000 women", "weights of 500 eggs of one kind", "errors when measuring a table many times"]); bad = r.sample(["incomes in a city", "rolls of one number cube", "ages of children in one school", "house prices in a country"], 2); return pick(r, "Which is most likely to have a normal (bell) shape?", g, {x: "That is lopsided or flat" for x in bad})
+    g = r.choice(["heights of 1,000 women", "weights of 500 eggs of one kind", "errors in measuring a table"]); bad = r.sample(["incomes in a city", "rolls of one number cube", "ages of children in one school", "house prices in a country"], 2); return pick(r, "Which is most likely to be bell-shaped (normal)?", g, {x: "That is lopsided or flat" for x in bad})
 
 
 @template("HSS-ID.A.4", "708cc1", "Steps from the mean")

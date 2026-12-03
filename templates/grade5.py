@@ -743,7 +743,7 @@ def fsub_story(r):
     if r.random() < .5:
         return ask(f"{who} has {a + 1} {u} of {what} and uses {mixed(a - 1 + y) if a > 1 else frac(y)} {u if a > 1 else u[:-1]}. How many {u} are left?", mixed(a + 1 - (a - 1 + y)), f"{a + 1} – {mixed(a - 1 + y)}",
                    wrong={mixed(2 + y): "Subtracted the whole numbers and kept the fraction", mixed(2 * a + y): "Added instead of subtracting"})
-    return ask(f"{who} needs {mixed(a + x)} {u} of {what} and has {frac(y)}. How many more {u} are needed?", mixed(a + x - y), f"{mixed(a + x)} – {frac(y)}",
+    return ask(f"{who} needs {mixed(a + x)} {u} of {what} and has {frac(y)} {u[:-1]}. How many more {u} are needed?", mixed(a + x - y), f"{mixed(a + x)} – {frac(y)}",
                wrong={mixed(a + x + y): "Added instead of subtracting", **{mixed(a + F(k)): v for k, v in _fsub_wrong(x, y).items() if "Added" not in v}})
 
 

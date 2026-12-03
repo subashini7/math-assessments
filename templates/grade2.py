@@ -73,7 +73,7 @@ def parts_whole(r):
 def same_share(r):
     n, w = r.choice([(2, "half"), (4, "fourth")])
     thing = r.choice(["squares", "sandwiches", "cards", "cakes"])
-    return choose(r, f"Two {thing} are the same size. Each is cut into {n} equal parts, but in a different way. One {w} of the first is",
+    return choose(r, f"Two {thing} are the same size. Each is cut a different way into {n} equal parts. Next to one {w} of the second, one {w} of the first is",
                   "the same size", {"bigger": "Thought a different shape means a different size", "smaller": "Thought a different shape means a different size"},
                   "Equal parts of equal wholes are equal")
 
@@ -147,7 +147,7 @@ def compare_strips(r):
 @template("2.MD.A.4", "f81bec", "Say how much longer, with the unit")
 def how_much_longer(r):
     u, (p, q) = r.choice(["cm", "inches", "feet"]), r.sample(["ribbon", "rope", "string", "stick"], 2)
-    a, b = sorted(r.sample(range(6, 40), 2), reverse=True)
+    b = r.randint(6, 37); a = r.randint(b + 2, 39)
     return ask(f"A {p} is {a} {u} long. A {q} is {b} {u} long. How much longer is the {p}? Write the unit.", f"{a - b} {u}", f"{a} – {b}",
                unit={"inches": "in", "feet": "ft"}.get(u, u), need_unit=True,
                wrong={f"{a + b} {u}": "Added the lengths", f"{small_from_large(a, b)} {u}": "Took the smaller digit from the larger"})
@@ -177,7 +177,7 @@ def length_sub(r):
 @template("2.MD.B.5", "39ec1f 206766", "Choose the sum for a length story")
 def length_eq_add(r):
     a, b = r.sample(range(11, 49), 2); thing = r.choice(["rope", "train track", "fence", "ribbon"])
-    return choose(r, f"A {thing} is {a} feet long. {r.choice(KIDS)} adds {b} more feet. How long is it now?", f"{a} + {b}",
+    return choose(r, f"A {thing} is {a} feet long. {r.choice(KIDS)} adds {b} more feet. Which finds how long it is now?", f"{a} + {b}",
                   {f"{max(a, b)} – {min(a, b)}": "Subtracted, though it gets longer", f"{a} + {a}": "Used the first number twice"}, "")
 
 
@@ -224,7 +224,7 @@ def clock_ampm(r):
 def digital_ampm(r):
     half, h, when, other = r.choice([("a.m.", r.randint(6, 11), "morning", "evening"), ("p.m.", r.randint(1, 4), "afternoon", "morning"), ("p.m.", r.randint(6, 9), "evening", "morning")])
     m = 5 * r.choice([k for k in range(1, 12) if k != h])
-    say = lambda x, y, w: f"{x}:{y:02d} in the {w}"
+    say = lambda x, y, w: f"{x}:{y:02d}, {w}"         # short, to fit beside the clock
     return choose(r, "What time is it?", say(h, m, when), {say(h, m, other): "Mixed up a.m. and p.m.", say(h % 12 + 1, m, when): "Read the wrong hour"}, f"{half} in the {when}",
                   figure={"kind": "digital", "hour": h, "minute": m, "half": half})
 
@@ -570,7 +570,7 @@ def array_total(r):
 
 @template("2.OA.C.4", "abdead", "Choose the sum for an array")
 def array_sum(r):
-    a, b = r.sample(range(2, 6), 2)
+    b = r.randint(2, 3); a = r.choice([x for x in range(2, 6) if x != b])       # a longer sum does not fit beside the picture
     e = lambda x, n: " + ".join([str(x)] * n)
     return choose(r, "Which sum adds up the rows?", e(a, b), {f"{a} + {b}": "Added one row and one column", e(a, b + 1): "Added one row too many"}, f"{b} rows of {a}",
                   figure={"kind": "objects", "groups": [{"n": a * b, "shape": "circle", "arrange": "array", "cols": a}]})

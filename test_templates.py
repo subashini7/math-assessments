@@ -5,7 +5,8 @@
     python3 test_templates.py --only HSA     # try only the standards that start like this
 
 Fails if a template ever writes a question its own key would mark wrong, that does not
-fit its box, or whose picture cannot be drawn. Lists the parts no template asks.
+fit its box, that prints a line ending inside a word or a choice A that is easy to miss,
+or whose picture cannot be drawn. Lists the parts no template asks.
 """
 import argparse, json, random
 from pathlib import Path
@@ -28,6 +29,7 @@ def main():
         for seed in range(a.tries):
             try:
                 q = templates.make(t, random.Random(seed))
+                assert not templates.stray_choice(q), f"shorten it, so that choice A can start a line: {templates.stray_choice(q)!r}"
                 spec = {**q, "common_wrong_answers": q["wrong"]}
                 for w, why in q["wrong"].items():
                     ok, said = mark.judge(spec, w if not q["unit_required"] or mark.parse(w)[1] else f"{w} {q['unit']}")

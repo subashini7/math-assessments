@@ -33,10 +33,10 @@ def chord(r):
 
 @template("HSG-C.A.2", "e30dbc", "Angles at the center and on the circle")
 def inscribed(r):
-    c = 2 * r.randint(25, 70); k = r.randrange(2); p0 = 270 - c // 2; pts = {"O": None, "A": p0, "B": p0 + c, "C": r.choice([80, 90, 100])}; lab = (f"{c}°", "x") if k else ("x", f"{c // 2}°")
+    c = 2 * r.randint(25, 70); k = r.randrange(2); p0 = 270 - c // 2; pts = {"O": None, "A": p0, "B": p0 + c, "C": r.choice([80, 90, 100])}; lab = (f"{c}°", "x") if k else ("x", None)         # its size would be printed over O
     if r.random() < .25:
         return ask(f"PA and PB are tangents to a circle with center O. Angle AOB is {c}°. How many degrees is the angle at P?", 180 - c, "The two angles add to 180°", accept=[f"{180 - c}°"], wrong={c // 2: "Took half, as for an angle on the circle", c: "Took them as equal", 360 - c: "Used 360°"})
-    return ask("O is the center. How many degrees is x?", c // 2 if k else c, "The angle at the center is twice the one on the circle", accept=[f"{c // 2 if k else c}°"], wrong={c if k else c // 2: "Took the two angles as equal", 2 * c if k else c // 4 if c % 4 == 0 else 180 - c: "Doubled instead of halving" if k else "Halved instead of doubling", 180 - c: "Took it from 180°"}, figure=pictures.circle(points=pts, chords=[("O", "A"), ("O", "B"), ("C", "A"), ("C", "B")], angles=[("A", "O", "B", lab[0]), ("A", "C", "B", lab[1])]))
+    return ask("O is the center. " + ("" if k else f"Angle C is {c // 2}°. ") + "How many degrees is x?", c // 2 if k else c, "The angle at the center is twice the one on the circle", accept=[f"{c // 2 if k else c}°"], wrong={c if k else c // 2: "Took the two angles as equal", 2 * c if k else c // 4 if c % 4 == 0 else 180 - c: "Doubled instead of halving" if k else "Halved instead of doubling", 180 - c: "Took it from 180°"}, figure=pictures.circle(points=pts, chords=[("O", "A"), ("O", "B"), ("C", "A"), ("C", "B")], angles=[("A", "O", "B", lab[0]), ("A", "C", "B", lab[1])]))
 
 
 def _sector(r, want):
@@ -114,13 +114,13 @@ def rule(r):
     return pick(r, f"Which rule does this: {w}? (x, y) goes to", R[w], {x: "That is a different move" for x in o})
 
 
-SELF = {"rectangle": (4, 2, 180), "square": (4, 4, 90), "parallelogram": (4, 0, 180), "trapezoid with two equal sides": (4, 1, 360), "regular pentagon": (5, 5, 72), "regular hexagon": (6, 6, 60), "regular octagon": (8, 8, 45), "equilateral triangle": (3, 3, 120), "regular decagon": (10, 10, 36), "rhombus that is not a square": (4, 2, 180)}
+SELF = {"rectangle that is not a square": (4, 2, 180), "square": (4, 4, 90), "parallelogram that is not a rectangle or rhombus": (4, 0, 180), "trapezoid with two equal sides": (4, 1, 360), "regular pentagon": (5, 5, 72), "regular hexagon": (6, 6, 60), "regular octagon": (8, 8, 45), "equilateral triangle": (3, 3, 120), "regular decagon": (10, 10, 36), "rhombus that is not a square": (4, 2, 180)}
 
 
 def _self(r, kind):
     n = r.choice(list(SELF)); k, f, t = SELF[n]; art = "a" if n[0] not in "aeiou" else "an"
     if kind == "refl":
-        return ask(f"How many lines can you reflect {art} {n} across so that it lands on itself?", f, "Count the lines of symmetry", wrong={k: "Counted the sides", 2 * f: "Counted each line twice", 4 if n == "rectangle" else 2: "Counted the diagonals" if n == "rectangle" else "Counted a line that does not work"} if f != k else {2 * f: "Counted each line twice", 1: "Found only one"})
+        return ask(f"How many lines can you reflect {art} {n} across so that it lands on itself?", f, "Count the lines of symmetry", wrong={k: "Counted the sides", 2 * f: "Counted each line twice", 4 if n[:4] == "rect" else 2: "Counted the diagonals" if n[:4] == "rect" else "Counted a line that does not work"} if f != k else {2 * f: "Counted each line twice", 1: "Found only one"})
     if kind == "rot":
         if t == 360:
             return _self(r, kind)
@@ -157,7 +157,7 @@ def _crit(r, w):
     k = {"ASA": (f"One has {g}° and {h}° with {p} cm between them. The other has {g}° and __° with {p} cm between them.", h, {g: "Copied the first angle", 180 - g - h: "Gave the third angle"}), "SAS": (f"One has sides {p} and {q} cm with {g}° between them. The other has {p} and __ cm with {g}° between them.", q, {p: "Copied the first side", g: "Gave the angle"}), "SSS": (f"One has sides {p}, {p + 2} and {p + 3} cm. The other has {p + 3}, {p} and __ cm.", p + 2, {p: "Copied a side that is already there", p + 3: "Copied a side that is already there"})}[w]
     if r.random() < .6:
         return ask(f"Two triangles are congruent. {k[0]} What goes in the blank?", k[1], "Matching parts are equal", wrong=k[2])
-    return pick(r, f"You know that two triangles share {CRIT[w][1]}. What does that show?", "they are congruent", {"they may have different sizes": "Those three facts fix the triangle", "nothing yet": "Those three facts are enough"})
+    return pick(r, f"Two triangles share {CRIT[w][1]}. Are they congruent?", "yes, always", {"only sometimes": "Those three facts fix the triangle", "never": "Those three facts are enough"})
 
 
 for w, (p, d) in CRIT.items():
@@ -207,7 +207,7 @@ def line_facts(r):
 
 
 def _line_x(r):
-    x = r.randint(8, 25); k = r.choice([2, 3]); c = r.choice([n for n in range(5, 60) if n != 0]); w = 180 - (k + 1) * x; return ask(f"Two parallel lines are cut by a third. Two angles that add to 180° are {nb(f'{k}x')}° and {nb(f'x + {w}')}°. What is x?", x, f"{k + 1}x = {180 - w}", wrong={k * x: "Gave the angle", s(F(w, k - 1)): "Made them equal"})
+    x = r.randint(8, 25); k = r.choice([2, 3]); c = r.choice([n for n in range(5, 60) if n != 0]); w = 180 - (k + 1) * x; return ask(f"Two parallel lines are cut by a third. Two angles that add to 180° are {nb(f'{k}x')}° and {nb(f'(x + {w})')}°. What is x?", x, f"{k + 1}x = {180 - w}", wrong={k * x: "Gave the angle", s(F(w, k - 1)): "Made them equal"})
 
 
 @template("HSG-CO.C.9", "ae498f", "Lines and angles in a story")
@@ -450,7 +450,7 @@ template("HSG-SRT.B.4", "0aa48e", "Similar from two angles")(grade8.aa)
 
 @template("HSG-SRT.B.4", "f8da15", "Similar from two sides and the angle between")
 def sim_sas(r):
-    p, q = r.sample(range(3, 10), 2); k, g = r.choice([2, 3, F(3, 2)]), r.randint(30, 80); p, q = (2 * p, 2 * q) if k == F(3, 2) else (p, q); return ask(f"Two triangles each have a {g}° angle. In one it is between sides of {p} and {q}. In the other it is between {int(p * k)} and __. They are similar. What goes in the blank?", int(q * k), f"Each side is multiplied by {mixed(F(k))}", wrong={int(q + p * k - p): "Added the same amount to both", q: "Copied the side", mixed(F(p * p * k, q)): "Matched the wrong sides"})
+    p, q = r.sample(range(3, 10), 2); k, g = r.choice([2, 3, F(3, 2)]), r.randint(30, 80); p, q = (2 * p, 2 * q) if k == F(3, 2) else (p, q); return ask(f"Two similar triangles each have a {g}° angle. In one it is between sides of {p} and {q}. In the other, the side matching {p} is {int(p * k)}. How long is the side matching {q}?", int(q * k), f"Each side is multiplied by {mixed(F(k))}", wrong={int(q + p * k - p): "Added the same amount to both", q: "Copied the side", mixed(F(p * p * k, q)): "Matched the wrong sides"})
 
 
 @template("HSG-SRT.B.4", "d79aa7", "Similar from three sides")
@@ -482,7 +482,7 @@ def _split(r):
 
 @template("HSG-SRT.B.5", "59f0c9", "Shadows and similar triangles")
 def sim_story(r):
-    h, k = r.choice([4, 5, 6]), r.choice([2, 3, 4, 5, 6, 8]); sh = r.choice([3, 4, 6, 8, 9]); return ask(f"A {h}-foot child has a {sh}-foot shadow. At the same time a tree's shadow is {sh * k} feet. How many feet tall is the tree?", h * k, f"{sh * k} ÷ {sh} = {k} times", wrong={h + sh * k - sh: "Added the same amount to both", s(F(sh * k * sh, h)): "Matched the wrong lengths"})
+    h, k = r.choice([4, 5, 6]), r.choice([2, 3, 4, 5, 6, 8]); sh = r.choice([3, 4, 6, 8, 9]); return ask(f"A {h}-foot child has {an(sh)}-foot shadow. At the same time a tree's shadow is {sh * k} feet. How many feet tall is the tree?", h * k, f"{sh * k} ÷ {sh} = {k} times", wrong={h + sh * k - sh: "Added the same amount to both", s(F(sh * k * sh, h)): "Matched the wrong lengths"})
 
 
 @template("HSG-SRT.B.5", "4a5f2d", "Similar or congruent shapes")
@@ -519,7 +519,7 @@ def cofn(r):
 
 def _trig(r, w):
     g = r.choice(list(TRIG)); sn, cs, tn = TRIG[g]; n = 10 * r.randint(1, 9); V = {"sin": sn, "cos": cs, "tan": tn}; v = D(V[w]) * n
-    T = {"sin": [f"A {n}-foot ladder makes {g}° with the ground. How many feet up the wall does it reach?", f"A kite string is {n} m long and makes {g}° with the ground. How many meters high is the kite?", f"A ramp {n} m long rises at {g}°. How many meters does it rise?"], "cos": [f"A {n}-foot ladder makes {g}° with the ground. How many feet is its foot from the wall?", f"A cable {n} m long makes {g}° with the ground. How many meters is its end from the pole?"], "tan": [f"You stand {n} feet from a tree. The top is at {g}° from level ground. How many feet tall is the tree?", f"A tower's shadow is {n} m long when the sun is at {g}°. How many meters tall is the tower?"]}[w]
+    T = {"sin": [f"A {n}-foot ladder makes {g}° with the ground. How many feet up the wall does it reach?", f"A kite string is {n} m long and makes {g}° with the ground. How many meters high is the kite?", f"A ramp {n} m long rises at {g}°. How many meters does it rise?"], "cos": [f"A {n}-foot ladder makes {g}° with the ground. How many feet is its foot from the wall?", f"A cable from a pole is {n} m long and makes {g}° with the ground. How many meters is its end from the pole?"], "tan": [f"You stand {n} feet from a tree. The top is at {g}° from level ground. How many feet tall is the tree?", f"A tower's shadow is {n} m long when the sun is at {g}°. How many meters tall is the tower?"]}[w]
     if r.random() < .2:
         return ask(f"A {n}-foot ladder reaches {d_(F(sn) * n)} feet up a wall. {nb(f'sin {g}° = {sn}')}. How many degrees does it make with the ground?" if w == "sin" else f"The foot of a {n}-foot ladder is {d_(F(cs) * n)} feet from a wall. {nb(f'cos {g}° = {cs}')}. How many degrees does it make with the ground?" if w == "cos" else f"A tree {d_(F(tn) * n)} feet tall has a {n}-foot shadow. {nb(f'tan {g}° = {tn}')}. How many degrees high is the sun?", g, f"The ratio is {V[w]}", accept=[f"{g}°"], wrong={90 - g: "Gave the other angle", V[w]: "Gave the ratio"})
     return ask(f"{r.choice(T)} Use {nb(f'{w} {g}° = {V[w]}')}.", dec(v), f"{n} × {V[w]}", wrong={dec((D(n) / D(V[w])).quantize(D("0.1"))): "Divided instead of multiplying", n * g: "Multiplied by the angle", dec(n - v) if n > v else dec(v - n): "Subtracted"})
@@ -565,7 +565,7 @@ def law_sin(r):
 def law_story(r):
     if r.random() < .5:
         a, c, e = r.choice([(5, 8, 7), (3, 8, 7), (7, 15, 13), (8, 15, 13), (16, 21, 19)]); k = r.choice([1, 2, 10]); return ask(f"Two ships leave a port with 60° between their paths. One goes {a * k} km and the other {c * k} km. {nb('cos 60° = 0.5')}. How many km apart are they?", e * k, f"√({(a * k) ** 2} + {(c * k) ** 2} – {a * c * k * k})", wrong={round(((a * k) ** 2 + (c * k) ** 2) ** .5, 1): "Used the Pythagorean theorem", (a + c) * k: "Added the distances"})
-    A, B, sa, sb, a, x = _lsin(r); return ask(f"From two towers a fire is seen at {A}° and {B}°. The fire is {dec(a)} km from the tower across from the {A}° angle. How many km is it from the other? Use {nb(f'sin {A}° = {sa}')}, {nb(f'sin {B}° = {sb}')}.", dec(x), f"{dec(a)} ÷ {sa} × {sb}", wrong={dec((a * D(sa) / D(sb)).quantize(D("0.01"))): "Turned the ratio over", s(F(str(a)) * B / A): "Used the angles instead of their sines"})
+    A, B, sa, sb, a, x = _lsin(r); return ask(f"Two towers and a fire make a triangle. Its angles at the towers are {A}° and {B}°. The fire is {dec(a)} km from the tower across from the {A}° angle. How many km is it from the other? Use {nb(f'sin {A}° = {sa}')}, {nb(f'sin {B}° = {sb}')}.", dec(x), f"{dec(a)} ÷ {sa} × {sb}", wrong={dec((a * D(sa) / D(sb)).quantize(D("0.01"))): "Turned the ratio over", s(F(str(a)) * B / A): "Used the angles instead of their sines"})
 
 
 @template("HSG-SRT.D.11", "5f9c89", "Law of sines in a right triangle")
@@ -631,7 +631,7 @@ template("HSS-CP.A.4", "42c829", "A table with no link")(grade8.no_link)
 
 @template("HSS-CP.A.5", "395bd3", "Does one change the other")
 def everyday(r):
-    L = [("You flip a coin twice", 1), ("You roll a cube, then flip a coin", 1), ("You pick a card, put it back, pick again", 1), ("You pick a marble, keep it, pick another", 0), ("It is cloudy, and it rains", 0), ("You study, and you pass", 0), ("Two names are drawn from a hat", 0)]; k = r.random() < .5; g = [x for x, i in L if i == k]; o = [x for x, i in L if i != k]; return pick(r, f"Where does the first {'not change' if k else 'change'} the chance of the second?", r.choice(g), {x: "Mixed up independent and dependent" for x in r.sample(o, 2)})
+    L = [("You flip a coin twice", 1), ("You roll a cube, then flip a coin", 1), ("You pick a card, put it back, pick again", 1), ("You pick a marble, keep it, pick another", 0), ("It is cloudy, and it rains", 0), ("You study, and you pass", 0), ("You draw a name, keep it, draw another", 0)]; k = r.random() < .5; g = [x for x, i in L if i == k]; o = [x for x, i in L if i != k]; return pick(r, f"Where does the first {'not change' if k else 'change'} the chance of the second?", r.choice(g), {x: "Mixed up independent and dependent" for x in r.sample(o, 2)})
 
 
 @template("HSS-CP.B.6", "95905e", "Find a conditional chance")

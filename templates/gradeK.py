@@ -331,7 +331,7 @@ def _pic(r, a, b):
 
 @template("K.OA.A.1", "39fb55", "Write adding")
 def add_expr(r):
-    a, b = _add(r); s, t, fig = _pic(r, a, b); return ask(f"Write it with +. {a} {s}s and {b} {t}s.", f"{a} + {b}", f"{a} and {b}", accept=[f"{b} + {a}", f"{a} + {b} = {a + b}", f"{b} + {a} = {a + b}"], wrong={f"{a} – {b}": "Wrote taking away", a + b: "Wrote only the answer"}, figure=fig)
+    a, b = _add(r); s, t, fig = _pic(r, a, b); return ask(f"{nb(f'{a} {s}s')} and {nb(f'{b} {t}s')}. Write it with +.", f"{a} + {b}", f"{a} and {b}", accept=[f"{b} + {a}", f"{a} + {b} = {a + b}", f"{b} + {a} = {a + b}"], wrong={f"{a} – {b}": "Wrote taking away", a + b: "Wrote only the answer"}, figure=fig)
 
 
 @template("K.OA.A.1", "2ad5b1", "Finish an adding sentence")

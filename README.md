@@ -363,6 +363,7 @@ answer in that column onto the wrong question.
 | `new_sheet.py` | Makes the next sheet or batch: plans it, fills it in from templates and writes the PDF. |
 | `templates/` | The question templates, one function per kind of question, kindergarten to high school. `hs.py` holds what the high school files share. |
 | `test_templates.py` | Tries every template hundreds of times and lists parts that have none. |
+| `test_layout.py` | Checks how the lines of a question break: no chopped words, split mixed numbers or stray choices. |
 | `make_tests.py` | Writes each of a student's new sheets once into their `tests/`, with a QR payload fingerprinted on what page 1 prints; refuses to change a sheet that may be printed. Every answer and predictable wrong answer is computed in code, so a question the code cannot verify is rejected. Writes the PDF and the JSON spec. |
 | `prepare_inbox.py` | Photo → upright page → QR → cropped answer and working regions. Pure OpenCV. |
 | `align_and_crop.py` | Registers the page on the ten printed answer boxes and crops them. Used by `prepare_inbox.py`. |

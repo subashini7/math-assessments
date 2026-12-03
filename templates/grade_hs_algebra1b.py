@@ -19,7 +19,7 @@ def _geo(r):
 @template("HSF-BF.A.1.a", "476f09 61040d", "From one step to the next")
 def recur(r):
     if r.random() < .5:
-        t, u, n, a, d = _ctx(r); return ask(f"{t} If one {n} has {a + 3 * d} {u}, how many does the next have?" if n == "row" else f"{t} One week it is {a + 3 * d}. What is it the week after?", a + 4 * d, f"{a + 3 * d} + {d}", wrong={a + 3 * d + a: "Added the starting amount", (a + 3 * d) * d: "Multiplied instead of adding"})
+        t, u, n, a, d = _ctx(r); return ask(f"{t} If one {n} has {a + 3 * d} {u}, how many does the next have?" if n == "row" else f"{t} One week it is {'$' if u == 'dollars' else ''}{a + 3 * d}. What is it the week after?", a + 4 * d, f"{a + 3 * d} + {d}", wrong={a + 3 * d + a: "Added the starting amount", (a + 3 * d) * d: "Multiplied instead of adding"})
     t, u, n, a, k = _geo(r); m = a * k ** 3; return pick(r, f"{t} How do you get the next {n} from this one?", f"next = {k} × now", {f"next = now + {k}": "Added instead of multiplying", f"next = now + {a * k}": "Added the same amount each time", f"next = {a} × now": "Used the starting amount"})
 
 
@@ -27,7 +27,7 @@ def recur(r):
 def recur_quad(r):
     k = r.randint(3, 7); n = k + 1
     if r.random() < .5:
-        return ask(f"Dots make triangles of 1, 3, 6, 10, ... dots. Triangle {k} has {k * (k + 1) // 2}. How many dots does triangle {n} have?", n * (n + 1) // 2, f"{k * (k + 1) // 2} + {n}", wrong={k * (k + 1) // 2 + k: f"Added {k}, not {n}", k * (k + 1) // 2 + 1: "Added 1", k * (k + 1): "Doubled it"})
+        return ask(f"Dots make triangles of 1, 3, 6, ... dots. Triangle {k} has {k * (k + 1) // 2}. How many dots does triangle {n} have?", n * (n + 1) // 2, f"{k * (k + 1) // 2} + {n}", wrong={k * (k + 1) // 2 + k: f"Added {k}, not {n}", k * (k + 1) // 2 + 1: "Added 1", k * (k + 1): "Doubled it"})
     return ask(f"Square {k} is made of {k * k} tiles. How many tiles are added to make square {n}?", 2 * k + 1, f"{n * n} – {k * k}", wrong={2 * k: "Left out the corner", n: "Added only one side", n * n: "Gave all the tiles"})
 
 
@@ -55,7 +55,7 @@ reg("HSF-BF.A.1.b", "da61c3", "Subtract two functions", "comb_sub")(lambda r: _c
 
 @template("HSF-BF.A.1.b", "30e994", "Multiply two linear functions")
 def comb_mul(r):
-    n, c, p, k = 10 * r.randint(4, 20), r.randint(2, 9), r.randint(5, 20), r.randint(1, 4); x = r.randint(1, 5)
+    n, c, p, k = 10 * r.randint(4, 20), r.randint(2, 9), r.randint(5, 20), r.randint(2, 4); x = r.randint(1, 5)
     return ask(f"A shop sells {n} – {c}x mugs at {p} + {k}x dollars each. How many dollars does it take in when x is {x}?", big((n - c * x) * (p + k * x)), f"{n - c * x} × {p + k * x}", wrong={big(n - c * x + p + k * x): "Added instead of multiplying", big(n * p): "Left out x", big(n * p - c * x * k * x): "Multiplied only first by first and last by last"})
 
 
@@ -207,8 +207,8 @@ def eval_piece(r):
 
 
 def _say(r, kind):
-    x = r.randint(2, 9); T = {"exp": [("the number of cells after x hours", "hours", "cells", 2 ** x * 10)], "lin": [("the cost in dollars of x miles in a taxi", "miles", "dollars", 3 * x + 5), ("the liters in a tub after x minutes", "minutes", "liters", 12 * x)], "piece": [("the pay in dollars for x hours, more after 8 hours", "hours", "dollars", 15 * x), ("the price in dollars of x shirts, cheaper from 5 on", "shirts", "dollars", 9 * x)], "quad": [("the feet a stone falls in x seconds", "seconds", "feet", 16 * x * x), ("the area in square feet of a square x feet wide", "feet", "square feet", x * x)]}
-    t, u, w, y = r.choice(sum(T.values(), []) if kind == "any" else T[kind]); return pick(r, f"f(x) is {t}. What does {nb(f'f({x}) = {big(y)}')} tell you?", f"{x} {u} go with {big(y)} {w}", {f"{big(y)} {u} go with {x} {w}": "Swapped the input and the output", f"f times {x} is {big(y)}": "Read f(x) as multiplying"})
+    x = r.randint(2, 9); T = {"exp": [("the number of cells after x hours", "hours", "cells", 2 ** x * 10)], "lin": [("the cost in dollars of x miles in a taxi", "miles", "dollars", 3 * x + 5), ("the liters in a tub after x minutes", "minutes", "liters", 12 * x)], "piece": [("the pay in dollars for x hours, more after 8 hours", "hours", "dollars", 15 * x), ("the dollars for x shirts, cheaper from 5 on", "shirts", "dollars", 9 * x)], "quad": [("the feet a stone falls in x seconds", "seconds", "feet", 16 * x * x), ("the area in square feet of a square x feet wide", "feet", "square feet", x * x)]}
+    t, u, w, y = r.choice(sum(T.values(), []) if kind == "any" else T[kind]); return pick(r, f"f(x) is {t}. What does {nb(f'f({x}) = {big(y)}')} mean?", f"{x} {u} go with {big(y)} {w}", {f"{big(y)} {u} go with {x} {w}": "Swapped the input and the output", f"f times {x} is {big(y)}": "Read f(x) as multiplying"})
 
 
 for k, p, nm in [("exp", "4208bd", "exponential"), ("any", "8ade22", "any"), ("lin", "ca5b88", "linear"), ("piece", "d99a92", "in pieces"), ("quad", "36058a", "quadratic")]:
@@ -314,7 +314,7 @@ def avg_graph(r):
 
 @template("HSF-IF.B.6", "540955", "What an average rate means")
 def avg_mean(r):
-    m, d, x, c = r.randint(2, 15), r.randint(2, 6), r.randint(1, 5), r.randint(5, 50); m = 5 * r.randint(6, 14) if (car := r.random() < .5) else m; t = [("A plant is {} cm tall after {} weeks and {} cm after {}. On average, how many cm did it grow a week in that time?",), ("A car has gone {} miles after {} hours and {} after {}. What was its average speed in that time, in miles an hour?",)][car][0]; x += 1; return ask(t.format(m * x + c, x, m * (x + d) + c, x + d), m, f"({m * (x + d) + c} – {m * x + c}) ÷ {d}", wrong={m * d: "Did not divide by the time", s(F(m * (x + d) + c, x + d)): "Divided the last amount by all the time"})
+    m, d, x, c = r.randint(2, 15), r.randint(2, 6), r.randint(1, 5), r.randint(5, 50); m = 5 * r.randint(6, 14) if (car := r.random() < .5) else m; t = [("A plant is {} cm tall after {} weeks and {} cm after {}. On average, how many cm a week did it grow between those times?",), ("A car has gone {} miles after {} hours and {} after {}. What was its average speed between those times, in miles an hour?",)][car][0]; x += 1; return ask(t.format(m * x + c, x, m * (x + d) + c, x + d), m, f"({m * (x + d) + c} – {m * x + c}) ÷ {d}", wrong={m * d: "Did not divide by the time", s(F(m * (x + d) + c, x + d)): "Divided the last amount by all the time"})
 
 
 # ---- Quadratics in a story
@@ -335,7 +335,7 @@ for p, l1, w, nm, key in [("84f218", 1, "ext", "Least value: complete the square
 
 @template("HSF-IF.C.8.a", "09c0a4", "What a point of a quadratic means")
 def q_mean(r):
-    h, k = r.randint(2, 6), 10 * r.randint(2, 9); e = nb(f"{k} – 5{up(f'(t – {h})', 2)}"); return pick(r, f"A ball's height after t seconds is {e} meters. What is the {h}?", f"when it is highest", {f"when it lands": "Mixed up the top and the landing", f"how high it gets": "Mixed up when and how high"})
+    h = r.choice([2, 3, 4, 6]); k = 5 * h * h + 5 * r.randint(0, 6); e = nb(f"{k} – 5{up(f'(t – {h})', 2)}"); return pick(r, f"A ball's height after t seconds is {e} meters. What is the {h}?", f"when it is highest", {f"when it lands": "Mixed up the top and the landing", f"how high it gets": "Mixed up when and how high"})
 
 
 def _pure(r, how):
@@ -574,7 +574,7 @@ def frac_pow(r):
 def _conv(r, to_root, var, small=False):
     x = r.choice("xny") if var else r.choice([2, 3, 5, 6, 7, 10, 11]); n = r.choice([2, 3]) if small else r.choice([2, 3, 4, 5]); m = 1 if small else r.choice([k for k in (1, 2, 3, 4, 5) if math.gcd(k, n) == 1 and k != n]); P = x if m == 1 else up(x, m); nm = {2: "square", 3: "cube", 4: "fourth", 5: "fifth"}
     if to_root:
-        return ask(f"{nb(up(x, f'{m}/{n}'))} is the {'n-th' if False else '__'} root of {nb(P)}. Write the number: 2 for square root, 3 for cube root and so on.", n, "The bottom number is the root", wrong={m: "Used the top number", n + m: "Added the two numbers"} if m > 1 else {1: "Used the top number", n + 1: "Added the two numbers"})
+        return ask(f"{nb(up(x, f'{m}/{n}'))} is the {'n-th' if False else '__'} root of {nb(P)}. Write 2 for square root, 3 for cube root and so on.", n, "The bottom number is the root", wrong={m: "Used the top number", n + m: "Added the two numbers"} if m > 1 else {1: "Used the top number", n + 1: "Added the two numbers"})
     v = f"{m}/{n}"; return ask(f"Write the {nm[n]} root of {nb(P)} as a power of {x}. What is the exponent?", v, "Power over root", wrong={mixed(F(n, m)): "Turned the fraction over", n: "Gave only the root", m * n: "Multiplied"})
 
 
@@ -608,8 +608,8 @@ def surd_ops(r):
 def surd_var(r):
     k, m = r.randint(2, 7), r.choice([2, 3, 5, 6, 7]); n = r.choice([2, 4, 6]); x = r.choice("xy")
     if r.random() < .5:
-        return ask(f"x and y are positive. Write the missing exponent. {nb(f'√({k * k}{up(x, n)}) = {k}{up(x, chr(63))}')}", n // 2, f"Half of {n}", wrong={n: "Did not take the root of the letter", s(F(n ** .5)) if int(n ** .5) ** 2 == n else n * 2: "Took the root of the exponent" if int(n ** .5) ** 2 == n else "Doubled"})
-    return ask(f"x and y are positive. Write the missing number. {nb(f'√({k * k * m}{up(x, n)}) = __{up(x, n // 2) if n > 2 else x}√{m}')}", k, f"{k * k * m} = {k * k} × {m}", wrong={k * k: "Did not take the square root", k * k * m: "Did not simplify"})
+        return ask(f"{x} is positive. Write the missing exponent. {nb(f'√({k * k}{up(x, n)}) = {k}{up(x, chr(63))}')}", n // 2, f"Half of {n}", wrong={n: "Did not take the root of the letter", s(F(n ** .5)) if int(n ** .5) ** 2 == n else n * 2: "Took the root of the exponent" if int(n ** .5) ** 2 == n else "Doubled"})
+    return ask(f"{x} is positive. Write the missing number. {nb(f'√({k * k * m}{up(x, n)}) = __{up(x, n // 2) if n > 2 else x}√{m}')}", k, f"{k * k * m} = {k * k} × {m}", wrong={k * k: "Did not take the square root", k * k * m: "Did not simplify"})
 
 
 @template("HSN-RN.A.2", "e44166", "Multiply fraction powers")
@@ -666,7 +666,7 @@ def _vals(r, n=5, lo=3, hi=20):
 @template("HSS-ID.A.2", "7e3f7a", "Compare two sets of data")
 def cmp_data(r):
     if r.random() < .5:
-        m = r.sample([10, 15, 20, 25], 2); w = r.sample([4, 8, 12], 2); p, q = [[c - d // 2 - 3, c - d // 2, c, c + d - d // 2, c + d - d // 2 + 2] for c, d in zip(m, w)]; return ask("How much greater is the greater interquartile range?", abs(w[0] - w[1]), f"The boxes are {w[0]} and {w[1]} wide", wrong={abs(m[0] - m[1]): "Compared the medians", max(w): "Gave the greater one", abs(p[4] - p[0] - q[4] + q[0]): "Compared the ranges"}, figure={"kind": "boxplots", "data": {"A": p, "B": q}, "min": 0, "max": 35, "step": 5, "median": True})
+        lo = r.sample([5, 10, 15], 2); w = r.sample([5, 10, 15], 2); m = [a + r.randint(2, 3) + (d - 5) // 2 for a, d in zip(lo, w)]; p, q = [[a - 3, a, c, a + d, a + d + 2] for a, c, d in zip(lo, m, w)]; return ask("How much greater is the greater interquartile range?", abs(w[0] - w[1]), f"The boxes are {w[0]} and {w[1]} wide", wrong={abs(m[0] - m[1]): "Compared the medians", max(w): "Gave the greater one", abs(p[4] - p[0] - q[4] + q[0]): "Compared the ranges"}, figure={"kind": "boxplots", "data": {"A": p, "B": q}, "min": 0, "max": 35, "step": 5, "median": True})
     a, c = _vals(r), _vals(r); x, y = sum(a) // 5, sum(c) // 5
     if x == y:
         return cmp_data(r)
@@ -691,13 +691,13 @@ def outlier_eff(r):
 def right_measure(r):
     v = _vals(r, 4, 20, 40) if False else sorted(r.sample(range(20, 40), 4)); o = r.randint(200, 900); sk = r.random() < .6; L = v + [o if sk else v[3] + r.randint(1, 4)]; m = sorted(L)[2]
     if sk:
-        return ask(f"Pay in thousands of dollars: {', '.join(map(str, r.sample(L, 5)))}. Work out the center that fits most people best.", m, "The median, because one is far from the rest", wrong={s(F(sum(L), 5)): "Used the mean, which the outlier pulls up", o: "Gave the outlier"})
+        return ask(f"Pay in thousands of dollars: {', '.join(map(str, r.sample(L, 5)))}. Work out the mean or the median, whichever fits most people better.", m, "The median, because one is far from the rest", wrong={s(F(sum(L), 5)): "Used the mean, which the outlier pulls up", o: "Gave the outlier"})
     t = r.choice([("One house on a street costs ten times the rest.", "median", "interquartile range"), ("Test scores are spread evenly on both sides of the middle.", "mean", "standard deviation")]); w = r.random() < .5; v, o = (t[1], "mean" if t[1] == "median" else "median") if w else (t[2], "standard deviation" if t[1] == "median" else "interquartile range"); return pick(r, f"{t[0]} Which is the best measure of {'center' if w else 'spread'}?", v, {o: "That one fits the other shape of data", "greatest value": "That is only one value"})
 
 
 @template("HSS-ID.A.3", "7d2e93", "Compare data in a story")
 def interpret(r):
-    a = r.randint(60, 80); d1, d2 = r.sample([2, 3, 4, 8, 9, 10], 2); t = r.choice([("Two classes", "scores", "Whose scores are closer together"), ("Two bus lines", "minutes late", "Which is easier to predict"), ("Two machines", "bolt lengths", "Which makes bolts more alike")]); x, y = r.sample(["A", "B"], 2); return pick(r, f"{t[0]}, A and B, have the same mean. The standard deviation is {d1} for A and {d2} for B ({t[1]}). {t[2]}?", "A" if d1 < d2 else "B", {"B" if d1 < d2 else "A": "Took a greater deviation as better", "they are the same": "Looked only at the mean"}, "A smaller deviation means less spread")
+    a = r.randint(60, 80); d1, d2 = r.sample([2, 3, 4, 8, 9, 10], 2); t = r.choice([("Two classes", "scores", "Whose scores are closer together"), ("Two bus lines", "minutes late", "Which is easier to predict"), ("Two machines", "bolt lengths", "Which makes bolts more alike")]); return pick(r, f"{t[0]}, P and Q, have the same mean. The standard deviation is {d1} for P and {d2} for Q ({t[1]}). {t[2]}?", "P" if d1 < d2 else "Q", {"Q" if d1 < d2 else "P": "Took a greater deviation as better", "they are the same": "Looked only at the mean"}, "A smaller deviation means less spread")
 
 
 def _tw(r):
@@ -728,8 +728,9 @@ def _dots(r, kind):
     elif kind == "quad":
         h = r.choice([4, 5, 6]); sg = r.choice([1, -1]); f_ = lambda x: (x - h) ** 2 * .5 if sg > 0 else 10 - (x - h) ** 2 * .5
     else:
-        f_ = (lambda x: .5 * 1.38 ** x) if r.random() < .5 else (lambda x: 10 * .7 ** x)
-    return [[x, round(max(0, min(11, f_(x) + r.choice([-.3, 0, .3]))), 1)] for x in range(0, 11)]
+        f_ = (lambda x: .1 * 1.6 ** x) if r.random() < .5 else (lambda x: 11 * .6 ** x)         # too sharp a bend for a parabola
+    n = .1 if kind == "exp" else .3
+    return [[x, round(max(0, min(11, f_(x) + r.choice([-n, 0, n]))), 1)] for x in range(0, 11)]
 
 
 def _shape(r, kind):
@@ -745,7 +746,7 @@ def _fitp(r, kind):
     if kind == "lin":
         return ask(f"The line {nb(f'y = {a}x + {c}')} fits some data on sales y after x weeks. What sales does it predict for week {x + 5}?", a * (x + 5) + c, f"{a} × {x + 5} + {c}", wrong={a * (x + 5): f"Left out the {c}", (a + c) * (x + 5): "Added before multiplying"})
     if kind == "quad":
-        k = 100 + 10 * r.randint(0, 20); return ask(f"{nb(f'y = {k} – {a}{up(chr(120), 2)}')} fits some data on a ball's height y after x seconds. What height does it predict at {min(x, 4)} seconds?", s(k - a * min(x, 4) ** 2), f"{k} – {a} × {min(x, 4) ** 2}", wrong={s(k - a * min(x, 4)): "Did not square", s(k - (a * min(x, 4)) ** 2): "Multiplied before squaring"})
+        a = min(a, 6); k = 100 + 10 * r.randint(0, 20); return ask(f"{nb(f'y = {k} – {a}{up(chr(120), 2)}')} fits some data on a ball's height y after x seconds. What height does it predict at {min(x, 4)} seconds?", s(k - a * min(x, 4) ** 2), f"{k} – {a} × {min(x, 4) ** 2}", wrong={s(k - a * min(x, 4)): "Did not square", s(k - (a * min(x, 4)) ** 2): "Multiplied before squaring"})
     n = r.randint(3, 6); c = 10 * r.randint(1, 9); return ask(f"{nb(f'y = {c} × {up(2, chr(120))}')} fits some data on cells y after x hours. How many does it predict after {n} hours?", big(c * 2 ** n), f"{c} × {2 ** n}", wrong={big(c * 2 * n): "Multiplied instead of using a power", big((2 * c) ** 2): "Multiplied before using the power"})
 
 
@@ -758,7 +759,7 @@ def resid(r):
     m, c, x = r.randint(2, 6), r.randint(1, 20), r.randint(2, 9); e = signed(r, 1, 6); y = m * x + c + e
     if r.random() < .6:
         return ask(f"The line is {nb(f'y = {m}x + {c}')} and one real point is ({x}, {y}). What is its residual (real – predicted)?", s(e), f"{y} – {m * x + c}", wrong={s(-e): "Subtracted the wrong way round", m * x + c: "Gave the prediction"})
-    good = r.random() < .5; d = [[k, r.choice([-2, -1, 1, 2])] for k in range(1, 10)] if good else [[k, round((k - 5) ** 2 * .25 - 2, 1)] for k in range(1, 10)]; return pick(r, "Residuals of a line. Is it a good fit?", "yes" if good else "no, a curve", {"no, a curve" if good else "yes": "Looked for a pattern the wrong way", "no, a slope" : "Misread the plot"}, "", figure={"kind": "graph", "x": [0, 10], "y": [-4, 5], "dots": d})
+    good = r.random() < .5; d = [[k, r.choice([-2, -1, 1, 2])] for k in range(1, 10)] if good else [[k, round((k - 5) ** 2 * .25 - 2, 1)] for k in range(1, 10)]; return pick(r, "Residuals of a line. Good fit?", "yes" if good else "no, a curve", {"no, a curve" if good else "yes": "Looked for a pattern the wrong way", "no, a slope" : "Misread the plot"}, "", figure={"kind": "graph", "x": [0, 10], "y": [-4, 5], "dots": d})
 
 
 @template("HSS-ID.B.6.c", "cc9277", "Find the line through a scatter plot")

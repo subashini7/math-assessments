@@ -36,7 +36,7 @@ def asked_before():
     texts, count = set(), {}
     for f in WHO.questions.glob("*.json"):
         for q in json.loads(f.read_text())["questions"]:
-            texts.add((q["text"], json.dumps(q["figure"])))
+            texts.add((templates.wording(q["text"]), json.dumps(q["figure"])))
             count[q["template"]] = count.get(q["template"], 0) + 1
     return texts, count
 
@@ -61,8 +61,8 @@ def fill(pick, parts_map, texts, count, rng):
     like = next((e.get("like") for e in pick["again"] if e["template"] == t["key"]), None) or ""
     for _ in range(200):
         q = templates.make(t, rng)
-        key = (q["text"], json.dumps(q["figure"]))
-        if key not in texts and re.search(like, q["text"].replace(templates.NBSP, " ")):
+        key = (templates.wording(q["text"]), json.dumps(q["figure"]))
+        if key not in texts and re.search(like, q["text"].replace("<br/>", " ").replace(templates.NBSP, " ")):
             break                       # after 200 tries a repeat is better than no question
     texts.add(key)
     count[t["key"]] = count.get(t["key"], 0) + 1
@@ -102,7 +102,7 @@ def main():
         qs = [fill(p, parts_map, texts, count, rng) for p in picks]
         print(f"Test {letter} for {WHO.name}")
         for i, q in enumerate(qs, 1):
-            print(f"{i:>3}. {q['standard']:<11} [{q['reason']}] {q['text'].replace(templates.NBSP, ' ')}"
+            print(f"{i:>3}. {q['standard']:<11} [{q['reason']}] {templates.wording(q['text'])}"
                   f"{'  (picture)' if q['figure'] else ''}  = {q['answer']}")
         print()
         if not a.dry:

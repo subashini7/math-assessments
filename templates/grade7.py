@@ -301,7 +301,7 @@ def _slice_q(r, solids, cuts=("across", "down")):
         v = "square"
     acc = ["rectangle"] if v == "square" and so in ("cube",) else []
     bad = {x: "Named a face of the solid, not the cut" if x in ("square", "circle", "triangle") else "Did not picture the cut" for x in names if x != v and x not in acc}
-    return ask("What flat shape does the shaded cut make?", v, f"A {so} cut {'level with its base' if cut == 'across' else 'straight down'}", accept=acc, wrong=bad, figure={"kind": "solids", "items": [{"solid": so, "slice": cut}]})
+    return ask("What flat shape does the shaded cut make?" + (" The base is a square." if so == "pyramid" else ""), v, f"A {so} cut {'level with its base' if cut == 'across' else 'straight down'}", accept=acc, wrong=bad, figure={"kind": "solids", "items": [{"solid": so, "slice": cut}]})
 
 
 @template("7.G.A.3", "851942", "Cut a solid level or straight down")
@@ -616,7 +616,7 @@ def distance(r):
 
 @template("7.NS.A.1.c", "348632", "Distance in a story")
 def distance_story(r):
-    x, y = r.randint(3, 60), r.randint(3, 60); t = r.choice([f"A bird is {x} feet above the water. A fish is {y} feet below it. How many feet apart are they?", f"It was –{y}° at night and {x}° by day. How many degrees did it rise?", f"One town is {x} m above sea level. Another is {y} m below. How many meters higher is the first?"])
+    x, y = r.randint(3, 60), r.randint(3, 60); t = r.choice([f"A bird is {x} feet above the water. A fish is {y} feet below the water. How many feet apart are they?", f"It was –{y}° at night and {x}° by day. How many degrees did it rise?", f"One town is {x} m above sea level. Another is {y} m below sea level. How many meters higher is the first?"])
     return ask(t, x + y, f"{x} – (–{y})", wrong={abs(x - y): "Subtracted without using the signs", -(x + y): "A distance is not negative"})
 
 
@@ -801,7 +801,7 @@ def sub_chg(r):
 @template("7.NS.A.3", "29a985", "Multiplying in a story")
 def mul_chg(r):
     n = r.randint(3, 9); x = F(r.randint(3, 15), 2)
-    t, v = r.choice([(f"A diver sinks {mixed(x)} feet a minute for {n} minutes. What is the change in depth, as a number with a sign?", -x * n), (f"The temperature changes by –{mixed(x)}° an hour for {n} hours. What is the change in all?", -x * n), (f"A stock loses ${d_(x) if x.denominator > 1 else x}{'0' if x.denominator > 1 else ''} a day for {n} days. What is the change in dollars, as a number with a sign?", -x * n)])
+    t, v = r.choice([(f"A diver sinks {mixed(x)} feet a minute for {n} minutes. What is the change in the diver's height, as a number with a sign?", -x * n), (f"The temperature changes by –{mixed(x)}° an hour for {n} hours. What is the change in all?", -x * n), (f"A stock loses ${d_(x) if x.denominator > 1 else x}{'0' if x.denominator > 1 else ''} a day for {n} days. What is the change in dollars, as a number with a sign?", -x * n)])
     return ask(t, s(v), f"–{mixed(x)} × {n}", accept=[d_(v), f"{s(v)}°"], wrong={s(-v): "Left out the negative sign", s(-(x + n)): "Added instead of multiplying", s(-x): "Counted only one"})
 
 
@@ -871,7 +871,7 @@ def k_eq(r):
 @template("7.RP.A.2.b", "a205a8", "Unit rate in a table")
 def k_table(r):
     k = _k(r); xs = sorted(r.sample([x * k.denominator for x in range(2, 9)], 3)); c = r.choice([("hours", "miles"), ("bags", "pounds"), ("x", "y")])
-    q = "What is y when x is 1?" if c[0] == "x" else f"How many {c[1]} for one {c[0][:-1]}?"
+    q = "y is proportional to x. What is y when x is 1?" if c[0] == "x" else f"How many {c[1]} for one {c[0][:-1]}?"
     return ask(q, mixed(k), f"{mixed(k * xs[0])} ÷ {xs[0]}", accept=[d_(k)], wrong=_kw(k, xs[0]), figure={"kind": "table", "rows": [list(c)] + [[x, mixed(k * x)] for x in xs]})
 
 
@@ -959,13 +959,13 @@ def pct_steps(r):
 
 # ---- Samples
 # (who is asked and why, groups that are not like everyone)
-POP = [("students to find out which lunch the school likes best", ["in the pizza line", "in the cooking club", "from one class"]), ("people to find out how a town gets to work", ["at the train station", "from one store", "in a parking lot"]), ("students to find out which sport the school likes best", ["on the soccer team", "at a tennis match", "on the swim team"])]
+POP = [("students which lunch their school likes best", ["in the pizza line", "in the cooking club", "from one class"]), ("people how their town gets to work", ["at the train station", "from one store", "in a parking lot"]), ("students which sport their school likes best", ["on the soccer team", "at a tennis match", "on the swim team"])]
 
 
 @template("7.SP.A.1", "3b3c20", "A fair sample")
 def fair_sample(r):
     (t, bad), n = r.choice(POP), r.choice([20, 25, 30, 40, 50])
-    return choose(r, f"You can ask only {n} {t}. Who should you ask?", f"{n} picked at random", {f"{n} {x}": "That group is not like everyone, so its answers would lean one way" for x in r.sample(bad, 2)}, "Everyone has the same chance of being picked")
+    return choose(r, f"You can ask {n} {t}. Who should you ask?", f"{n} picked at random", {f"{n} {x}": "That group is not like everyone, so its answers would lean one way" for x in r.sample(bad, 2)}, "Everyone has the same chance of being picked")
 
 
 @template("7.SP.A.1", "f26b66", "Random samples")

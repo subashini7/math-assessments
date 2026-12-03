@@ -485,7 +485,7 @@ def equal_line(r):
 @template("3.NF.A.3.a", "a04aae", "Equal fractions of the same size")
 def equal_bars(r):
     a, b, k = r.choice(PAIRS)
-    return ask(f"The shaded parts are equal. {nb(f'{a}/{b} = ?/{b * k}')} What is the missing number?", a * k, f"Count the shaded {NAMES[b * k]}", wrong=_equiv_wrong(a, b, k),
+    return ask(f"The shaded parts are equal. What is the missing number? {nb(f'{a}/{b} = ?/{b * k}')}", a * k, f"Count the shaded {NAMES[b * k]}", wrong=_equiv_wrong(a, b, k),
                figure={"kind": "fractions", "shape": "bar", "models": [{"parts": b, "shaded": a}, {"parts": b * k, "shaded": a * k}]})
 
 
@@ -558,7 +558,7 @@ def same_whole(r):
 
 
 # ---- What multiplying and dividing mean
-BAGS = [("bags", "apples"), ("boxes", "crayons"), ("jars", "beads"), ("plates", "grapes"), ("shelves", "books"), ("packs", "cards")]
+BAGS = [("bags", "apples"), ("boxes", "crayons"), ("jars", "beads"), ("bowls", "grapes"), ("crates", "books"), ("packs", "cards")]
 
 
 def _mul_pair(r, hi=10):
@@ -742,7 +742,7 @@ def _two_step(r):
         return f"{who} buys {a} packs of {b} {t} and gives away {c}.", "How many are left?", a * b - c, f"{a} × {b} – {c}", {a * b: "Stopped after multiplying", a * b + c: "Added instead of subtracting", a + b: "Added the packs"}, f"{a} × {b} + {c}", "n is how many are left"
     if k == 2:
         c = r.randint(2, 20); n = a * b
-        return f"{who} shares {n} {t} equally between {a} friends. Each friend already had {c}.", "How many does each have now?", c + b, f"{n} ÷ {a} + {c}", {b: "Stopped after dividing", n + c: "Did not share them out"}, f"{n} ÷ {a} – {c}", "n is how many each friend has now"
+        return f"{who} shares {n} {t} equally between {a} friends. Each already had {c}.", "How many does each have now?", c + b, f"{n} ÷ {a} + {c}", {b: "Stopped after dividing", n + c: "Did not share them out"}, f"{n} ÷ {a} – {c}", "Now each has n"
     c = r.randint(3, 25); n = a * b + c
     return f"{who} has {n} {t}, gives away {c} and puts the rest equally in {a} bags.", "How many are in each?", b, f"({n} – {c}) ÷ {a}", {a * b: "Stopped after subtracting", n - c - a: "Subtracted again instead of dividing"}, f"({n} + {c}) ÷ {a}", "n is how many are in each bag"
 
