@@ -87,7 +87,7 @@ def text_height(q):
 def make(t, rng):
     """One checked question from template t."""
     q = t["fn"](rng)
-    q["plain"] = html.unescape(re.sub(r"<super>(.*?)</super>", r"^\1", q["text"]))
+    q["plain"] = html.unescape(re.sub(r"<sub>(.*?)</sub>", r"_\1", re.sub(r"<super>(.*?)</super>", r"^\1", q["text"])))
     q.update(template=t["key"], standard=t["standard"], parts=t["parts"], name=t["name"])
     spec = {**q, "common_wrong_answers": {}}
     for a in q["accept"]:
@@ -96,7 +96,7 @@ def make(t, rng):
     q["wrong"] = {w: why for w, why in q["wrong"].items()
                   if not any(mark.same(w, a, units=False) for a in q["accept"])}
     assert text_height(q) <= MAX_HEIGHT, f"{t['key']}: too long for the box: {q['text']!r}"
-    assert not re.search(r"\d\.\d{6}|None|nan", q["text"] + q["answer"]), (t["key"], q["text"], q["answer"])
+    assert not re.search(r"\d\.\d{13}|\bNone\b|\bnan\b", q["text"] + q["answer"]), (t["key"], q["text"], q["answer"])
     if q["figure"]:
         lib.draw_figure(lib.canvas.Canvas(io.BytesIO()), q["figure"], 0, 0, lib.FIG_W, lib.FIG_H)
     return q

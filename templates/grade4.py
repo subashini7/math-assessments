@@ -1067,14 +1067,14 @@ def steps_add_eq(r):
     return _equation(r, "add")
 
 
-def _left(r, d, n, q, m, first, work):
+def _left(r, d, n, q, m, first, work, t):
     """The last step of a story that ends in a division with something left over."""
     k = r.randrange(3)
     if k == 0:
-        return ask(f"{first} They go in boxes of {d}. How many boxes are needed for all of them?", q + 1, f"{work}, then {n} ÷ {d} is {q} with {m} left over", wrong={q: "Left out the box that is not full", m: "Gave what is left over", n: "Stopped before dividing"})
+        return ask(f"{first} Each box holds {d} {t}. How many boxes are needed to hold them all?", q + 1, f"{work}, then {n} ÷ {d} is {q} with {m} left over", wrong={q: "Left out the box that is not full", m: "Gave what is left over", n: "Stopped before dividing"})
     if k == 1:
-        return ask(f"{first} They go in boxes of {d}. How many boxes are full?", q, f"{work}, then {n} ÷ {d} is {q} with {m} left over", wrong={q + 1: "Counted the box that is not full", m: "Gave what is left over", n: "Stopped before dividing"})
-    return ask(f"{first} They fill boxes of {d}. How many are left over?", m, f"{work}, then {n} ÷ {d} is {q} with {m} left over", wrong={q: "Gave the number of boxes", d - m: "Found how many more are needed", n: "Stopped before dividing"})
+        return ask(f"{first} Each box holds {d} {t}. How many boxes can be completely filled?", q, f"{work}, then {n} ÷ {d} is {q} with {m} left over", wrong={q + 1: "Counted the box that is not full", m: "Gave what is left over", n: "Stopped before dividing"})
+    return ask(f"{first} Each box holds {d} {t}. As many boxes as possible are filled. How many {t} are left over?", m, f"{work}, then {n} ÷ {d} is {q} with {m} left over", wrong={q: "Gave the number of boxes", d - m: "Found how many more are needed", n: "Stopped before dividing"})
 
 
 @template("4.OA.A.3", "4eaabd e1589f", "Multiply, then think about what is left over")
@@ -1083,7 +1083,7 @@ def left_mul(r):
         a, b, d = r.randint(3, 12), r.randint(12, 45), r.choice([4, 5, 6, 7, 8, 9]); n = a * b; q, m = divmod(n, d)
         if m and m != q:
             break
-    who = r.choice(KIDS); return _left(r, d, n, q, m, f"{who} picks {b} apples from each of {a} trees.", f"{a} × {b} = {n}")
+    who = r.choice(KIDS); return _left(r, d, n, q, m, f"{who} picks {b} apples from each of {a} trees.", f"{a} × {b} = {n}", "apples")
 
 
 @template("4.OA.A.3", "b17b13 ec3925 165bed", "Add or subtract, then think about what is left over")
@@ -1092,7 +1092,7 @@ def left_add(r):
         a, b, d = r.randint(120, 950), r.randint(40, 110), r.choice([4, 5, 6, 8, 9, 12]); plus = r.random() < .5; n = a + b if plus else a - b; q, m = divmod(n, d)
         if m and m != q:
             break
-    who, t = r.choice(KIDS), r.choice(THINGS); return _left(r, d, n, q, m, f"{who} has {a} {t} and {'gets' if plus else 'sells'} {b}{' more' if plus else ''}.", f"{a} {'+' if plus else '–'} {b} = {n}")
+    who, t = r.choice(KIDS), r.choice(THINGS); return _left(r, d, n, q, m, f"{who} has {a} {t} and {'gets' if plus else 'sells'} {b}{' more' if plus else ''}.", f"{a} {'+' if plus else '–'} {b} = {n}", t)
 
 
 @template("4.OA.A.3", "44a214", "Estimate an answer")

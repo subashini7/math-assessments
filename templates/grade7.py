@@ -844,7 +844,7 @@ def which_prop(r):
 @template("7.RP.A.2.a", "e979a2", "Find the proportional graph")
 def prop_graph(r):
     m, lift, bend_y = r.choice([(1, 6, "x*x/3"), (1, 5, "x*x/3"), (2, 2, "x*x/4"), (2, 1, "x*x/4")]); L = ["A", "B", "C"]; r.shuffle(L); right, up_, bend = L
-    fig = {"kind": "graph", "x": [0, 6], "y": [0, 12], "ystep": 2, "curves": [{"y": f"{m}*x", "label": right}, {"y": f"0.5*x + {lift}", "label": up_}, {"y": bend_y, "label": bend}]}
+    fig = {"kind": "graph", "x": [0, 6], "y": [0, 12], "ystep": 2, "curves": [{"y": f"{m}*x", "label": right}, {"y": f"0.5*x + {lift}", "label": up_}, {"y": bend_y, "label": bend}], "on_line": True}
     return ask("Which graph shows y proportional to x?", right, "A straight line through (0, 0)", wrong={up_: "A straight line, but it does not start at (0, 0)", bend: "Starts at (0, 0), but it is not straight"}, figure=fig)
 
 

@@ -2,6 +2,7 @@
 
     python3 test_templates.py                # 200 tries each
     python3 test_templates.py --show 1       # also print one example of each for a grade
+    python3 test_templates.py --only HSA     # try only the standards that start like this
 
 Fails if a template ever writes a question its own key would mark wrong, that does not
 fit its box, or whose picture cannot be drawn. Lists the parts no template asks.
@@ -18,8 +19,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--tries", type=int, default=200)
     ap.add_argument("--show", metavar="GRADE")
+    ap.add_argument("--only", metavar="STANDARD", default="")
     a = ap.parse_args()
-    ts = templates.load()
+    ts = [t for t in templates.load() if t["standard"].startswith(a.only)]
     failed = []
     for t in ts:
         texts = set()
@@ -35,7 +37,7 @@ def main():
                 break
             texts.add(q["text"] + json.dumps(q["figure"]))
         t["variety"] = len(texts)
-        if a.show and t["standard"].startswith(a.show + "."):
+        if a.show and (t["standard"].startswith(a.show + ".") or a.show.startswith("HS") and t["standard"].startswith(a.show)):
             print(f"{t['key']:<34} {q['text'].replace(templates.NBSP, ' ')}  -> {q['answer']}   wrong: {list(q['wrong'])}")
     print(f"\n{len(ts)} templates, {a.tries} tries each, {len(failed)} failed")
     for f in failed:

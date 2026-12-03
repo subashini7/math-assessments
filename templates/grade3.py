@@ -14,13 +14,13 @@ QUADS, OTHERS = ["square", "rectangle", "rhombus", "trapezoid", "parallelogram"]
 
 def _quads(r, must):
     """Find the quadrilaterals; `must` is one of them."""
-    more = r.sample([q for q in QUADS if q != must], r.choice([1, 1, 2]))
+    more = r.sample([q for q in QUADS if q != must], r.choice([0, 1, 1, 2]))
     shapes = [must, *more] + r.sample(OTHERS, 3 - len(more))
     r.shuffle(shapes)
     at = dict(zip(shapes, "ABCD"))
     good = sorted(at[s] for s in [must, *more])
     return ask("Which are quadrilaterals? Write all the letters.", ", ".join(good), "A quadrilateral has 4 straight sides",
-               wrong={", ".join(x for x in good if x != at[must]): f"Left out the {must}", at[must]: f"Chose only the {must}", "ABCD": "Chose every shape"},
+               wrong={**({", ".join(x for x in good if x != at[must]): f"Left out the {must}", at[must]: f"Chose only the {must}"} if more else {}), "ABCD": "Chose every shape"},
                figure={"kind": "flat", "items": [{"shape": s, "label": a} for s, a in at.items()]})
 
 
@@ -552,8 +552,9 @@ def frac_sign(r):
 
 @template("3.NF.A.3.d", "ee846e", "Compare parts of the same whole")
 def same_whole(r):
-    x, y = r.sample(KIDS, 2); thing = r.choice(["pizza", "cake", "pie", "sandwich"]); f = r.choice(["1/2", "1/3", "1/4", "2/3", "3/4"])
-    return choose(r, f"{x} eats {f} of a small {thing}. {y} eats {f} of a large {thing}. Who eats more?", y, {x: "Chose the smaller whole", "They eat the same": "Compared the fractions without looking at the size of the whole"}, f"The large {thing} has bigger parts")
+    x, y = r.sample(KIDS, 2); thing, u = r.choice([("ribbon", "inches"), ("rope", "feet"), ("string", "inches")])
+    b = r.choice([2, 3, 4]); p, q = r.sample(range(2, 10), 2); p, q = min(p, q), max(p, q)
+    return ask(f"{x} uses 1/{b} of {b * p} {u} of {thing}. {y} uses 1/{b} of {b * q} {u}. How many more {u} does {y} use?", q - p, f"{q} – {p}", wrong={0: "Thought the same fraction is always the same amount", b * (q - p): "Compared the whole lengths, not the parts used", q: f"Found only what {y} uses"})
 
 
 # ---- What multiplying and dividing mean
@@ -567,14 +568,14 @@ def _mul_pair(r, hi=10):
 @template("3.OA.A.1", "9c0f38 fa260e", "Find the story for a multiplication")
 def mul_story_for(r):
     a, b = _mul_pair(r); g, t = r.choice(BAGS)
-    return choose(r, f"Which story is {nb(f'{a} × {b}')}?", f"{a} {g} of {b} {t}", {f"{a} {t} and {b} more": "That is adding", f"{max(a, b)} {t}, eat {min(a, b)}" if t in ("apples", "grapes") else f"{max(a, b)} {t}, lose {min(a, b)}": "That is subtracting"}, "")
+    return choose(r, f"Which story is {nb(f'{a} × {b}')}?", f"{a} {g} of {b} {t}", {f"{a} {t}, then {b} more": "That is adding", f"{max(a, b)} {t}, then {min(a, b)} are {'eaten' if t in ('apples', 'grapes') else 'given away'}": "That is subtracting"}, "")
 
 
 @template("3.OA.A.1", "a01740 9a5c62", "Groups and how many in each")
 def mul_meaning(r):
     a, b = _mul_pair(r); g, t = r.choice(BAGS)
     if r.random() < .5:
-        return choose(r, f"{a} {g} hold {b} {t} each. What does {nb(f'{a} × {b}')} find?", f"all the {t}", {f"the {t} in each": "That is already known", f"how many {g}": "That is already known"}, "Groups times how many in each")
+        return choose(r, f"{a} {g} hold {b} {t} each. What does {nb(f'{a} × {b}')} mean?", f"how many {t} in all", {f"how many {t} in each": "That is already known", f"how many {g}": "That is already known"}, "Groups times how many in each")
     return ask(f"{nb(f'{a} × {b} = {a * b}')}. There are {a} {g} with the same number of {t} in each. How many {t} are in each?", b, f"{a} groups of {b}", wrong={a: f"Gave the number of {g}", a * b: f"Gave all the {t}"})
 
 

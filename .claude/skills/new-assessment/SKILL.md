@@ -9,8 +9,8 @@ Work in `math-assessments/`, with the project venv `.venv/bin/python` as `$V`
 (create it with `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`).
 
 `new_sheet.py` plans the sheet, fills it from the templates in `templates/` and writes
-the PDF. Grades 1 to 7 have templates. For kindergarten, grade 8 and high school,
-follow [by-hand.md](by-hand.md) instead of step 1.
+the PDF. Every level from kindergarten to high school has templates except Calculus and
+AP Statistics. For those two, follow [by-hand.md](by-hand.md) instead of step 1.
 
 ## 0. Whose sheet is it?
 

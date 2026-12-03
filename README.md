@@ -53,8 +53,8 @@ standards **never asked**, harder standards whose foundations are now
 **mastered**, and spaced **review** of skills answered right. It also lists what
 it is holding back and why. Each question then comes from a template for that
 standard, with new numbers, its answer and its likely mistakes worked out in code.
-Grades 1 to 7 have templates. For kindergarten, grade 8 and high school, Claude
-writes the questions into the student's `sheets.py`. → [How the next test is chosen](#choosing-the-next-test)
+Every level has templates except Calculus and AP Statistics, which have no learning
+components. For those two, Claude writes the questions into the student's `sheets.py`. → [How the next test is chosen](#choosing-the-next-test)
 
 ### 2. Print
 
@@ -361,7 +361,7 @@ answer in that column onto the wrong question.
 | `sheetlib.py` | Shared by all sheets: skill keys, question helpers, page layout and the first pictures. |
 | `pictures.py` | The other pictures, K to high school, each with a helper that works out its answer. |
 | `new_sheet.py` | Makes the next sheet or batch: plans it, fills it in from templates and writes the PDF. |
-| `templates/` | The question templates, one function per kind of question, grades 1 to 7. |
+| `templates/` | The question templates, one function per kind of question, kindergarten to high school. `hs.py` holds what the high school files share. |
 | `test_templates.py` | Tries every template hundreds of times and lists parts that have none. |
 | `make_tests.py` | Writes each of a student's new sheets once into their `tests/`, with a QR payload fingerprinted on what page 1 prints; refuses to change a sheet that may be printed. Every answer and predictable wrong answer is computed in code, so a question the code cannot verify is rejected. Writes the PDF and the JSON spec. |
 | `prepare_inbox.py` | Photo → upright page → QR → cropped answer and working regions. Pure OpenCV. |

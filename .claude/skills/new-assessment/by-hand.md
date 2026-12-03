@@ -1,7 +1,7 @@
 # Writing a sheet by hand
 
-Only for levels without question templates (kindergarten, grade 8, high school), or
-when someone asks for a question no template asks. Read step 0 of `SKILL.md` first;
+Only for Calculus and AP Statistics, which have no question templates, or when someone
+asks for a question no template asks. Read step 0 of `SKILL.md` first;
 `$V` is the project venv's Python.
 
 ## 1. Plan

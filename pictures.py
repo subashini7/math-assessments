@@ -233,7 +233,7 @@ def _draw_solids(c, fig, fx, fy, fw, fh):
 
     dims: box l, w, h; cube s; cylinder and cone r, h; sphere r; pyramid s, h; wedge (a
     prism on a right triangle) a, b, length. A box given numbers l, w, h in the item
-    itself is drawn in proportion.
+    itself is drawn in proportion. An item with `shape` instead is a flat shape (see FLAT).
     """
     items = fig["items"]
     assert 1 <= len(items) <= 4 and not (len(items) > 2 and any("dims" in i for i in items)), fig
@@ -242,7 +242,10 @@ def _draw_solids(c, fig, fx, fy, fw, fh):
     for i, it in enumerate(items):
         w, h = fw / cols, fh / rows
         lab = 10 if it.get("label") else 0
-        _solid(c, it, fx + (i % cols) * w, fy + fh - (i // cols + 1) * h + lab, w, h - lab)
+        if "shape" in it:                                # a flat shape among the solids
+            _flat(c, it["shape"], fx + (i % cols + .5) * w, fy + fh - (i // cols + .5) * h + lab / 2, min(w, h - lab) * .8, it.get("turn", 0), PALE)
+        else:
+            _solid(c, it, fx + (i % cols) * w, fy + fh - (i // cols + 1) * h + lab, w, h - lab)
         if lab:
             _text(c, fx + (i % cols + .5) * w, fy + fh - (i // cols + 1) * h + 5, it["label"], 8.5)
 
@@ -509,6 +512,25 @@ def _draw_diagram(c, fig, fx, fy, fw, fh):
     ox = fx + (fw - s * w) / 2 - s * min(xs)
     oy = fy + foot + (fh - foot - s * h) / 2 - s * min(ys)
     at = lambda q: (ox + s * q[0], oy + s * q[1])
+    for _ in range(40):                                 # move or shrink it until no label is cut off at the sides
+        ends = [fx, fx + fw]
+        for p in parts:
+            if ("dot" in p or "text" in p) and p.get("label"):
+                x, side = at(p.get("dot") or p["text"])[0], p.get("at", "on")
+                wide = stringWidth(str(p["label"]), "Helvetica-Bold", 7.5)
+                if isinstance(side, (int, float)):
+                    mid = x + math.cos(math.radians(side)) * (4 + wide / 2)
+                else:
+                    mid = x + _SIDE[side][0] + {"left": -wide / 2, "right": wide / 2}.get(side, 0)
+                ends += [mid - wide / 2, mid + wide / 2]
+        left, right = fx - min(ends), max(ends) - fx - fw
+        if left < .01 and right < .01:
+            break
+        if left > .01 and right > .01 or max(left, right) > m:
+            s *= .96
+            ox = fx + (fw - s * w) / 2 - s * min(xs); oy = fy + foot + (fh - foot - s * h) / 2 - s * min(ys)
+        else:
+            ox += left - right
     c.setLineWidth(.9)
     for p in parts:
         if "poly" in p:
@@ -907,6 +929,7 @@ def _draw_graph(c, fig, fx, fy, fw, fh):
       vectors  [{"from", "to", "label"}]
       shade    {"under": expr, "from": a, "to": b} or {"above"/"below": expr}
 
+    on_line=True prints each curve's label in a circle on the curve, for "which line" questions.
     names ["x", "y"] label the axes. square=True keeps circles and angles true. blank=True
     prints no numbers (for sketches whose shape is the question)."""
     (xa, xb), (ya, yb) = fig["x"], fig["y"]
@@ -1045,7 +1068,19 @@ def _draw_graph(c, fig, fx, fy, fw, fh):
         c.circle(X(h), Y(k), W * r / (xb - xa), stroke=1, fill=0)
     c.restoreState()
 
-    for cv in fig.get("curves", []):
+    if fig.get("on_line"):                               # each letter in a circle on its own line
+        def spots(cv):
+            for k in range(6, 115):
+                v = xa + (xb - xa) * k / 120; w = curve(cv["y"], v)
+                if w is not None and Y(w) - y0 > 8 and y0 + H - Y(w) > 8:
+                    yield X(v), Y(w)
+        lines = [list(spots(cv)) for cv in fig["curves"]]
+        for k, cv in enumerate(fig["curves"]):
+            others = [q for j, l in enumerate(lines) if j != k for q in l] + [(X(a), Y(b)) for a, b in fig.get("dots", [])]
+            x, y = max(lines[k], key=lambda p: min([math.dist(p, q) for q in others] + [p[0] - ay, abs(p[1] - ax), 16]))
+            c.setLineWidth(.8); c.setFillColor(colors.white); c.circle(x, y, 5, stroke=1, fill=1)
+            _text(c, x, y, cv["label"], 7)
+    for cv in [] if fig.get("on_line") else fig.get("curves", []):
         if isinstance(cv, dict) and cv.get("label"):
             spots = [xa + (xb - xa) * k / 60 for k in range(57, 2, -1)]
             x = next(v for v in spots if (w := curve(cv["y"], v)) is not None and ya + .12 * (yb - ya) < w < yb - .12 * (yb - ya))
