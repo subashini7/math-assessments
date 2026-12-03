@@ -108,9 +108,9 @@ def inherit_quad(r):
     if k == 1:
         return ask(f"In every rectangle, the two diagonals are the same length. One diagonal of a square is {s} cm. How many cm do its two diagonals measure together?", 2 * s, "A square is a rectangle", wrong={s: "Gave one diagonal", 4 * s: "Used four lengths"})
     if k == 2:
-        return ask(f"Every rhombus has four equal sides. A square has one side of {s} cm. How many cm is it all the way round?", 4 * s, "A square is a rhombus", wrong={s * s: "Found the area", 2 * s: "Used only two sides"})
+        return ask(f"Every rhombus has four equal sides. A square has one side of {s} cm. How many cm is its perimeter?", 4 * s, "A square is a rhombus", wrong={s * s: "Found the area", 2 * s: "Used only two sides"})
     a, b = r.sample(range(3, 15), 2)
-    return ask(f"In every parallelogram, opposite sides are equal. Two sides of a rectangle that meet at a corner are {a} cm and {b} cm. How many cm is it all the way round?", 2 * (a + b), "A rectangle is a parallelogram", wrong={a + b: "Added only the two sides given", a * b: "Found the area"})
+    return ask(f"In every parallelogram, opposite sides are equal. Two sides of a rectangle that meet at a corner are {a} cm and {b} cm. How many cm is its perimeter?", 2 * (a + b), "A rectangle is a parallelogram", wrong={a + b: "Added only the two sides given", a * b: "Found the area"})
 
 
 @template("5.G.B.3", "e3e2af", "What triangles and polygons get from their family")
@@ -124,8 +124,8 @@ def inherit_other(r):
         return ask(f"Every isosceles triangle has two equal angles. The angles of a triangle add to 180°. An isosceles triangle has one angle of {a}° and two equal angles. How many degrees is each equal angle?", 90 - a // 2, f"(180 – {a}) ÷ 2", wrong={180 - a: "Gave both angles together", a: "Took it as equal to the angle given"})
     n, name = r.choice([(5, "pentagon"), (6, "hexagon"), (8, "octagon"), (3, "triangle")]); s = r.randint(4, 15)
     if k == 2:
-        return ask(f"All the sides of every regular polygon are equal. A regular {name} has one side of {s} cm. How many cm is it all the way round?", n * s, f"{n} × {s}", wrong={(n + 1) * s: f"Used {n + 1} sides", (n - 1) * s: f"Used {n - 1} sides", n + s: "Added instead of multiplying"})
-    return ask(f"All the sides of every regular polygon are equal. A regular {name} is {n * s} cm all the way round. How many cm is each side?", s, f"{n * s} ÷ {n}", wrong={n * s - n: "Subtracted the number of sides", n * n * s: "Multiplied instead of dividing"})
+        return ask(f"All the sides of every regular polygon are equal. A regular {name} has one side of {s} cm. How many cm is its perimeter?", n * s, f"{n} × {s}", wrong={(n + 1) * s: f"Used {n + 1} sides", (n - 1) * s: f"Used {n - 1} sides", n + s: "Added instead of multiplying"})
+    return ask(f"All the sides of every regular polygon are equal. A regular {name} has a perimeter of {n * s} cm. How many cm is each side?", s, f"{n * s} ÷ {n}", wrong={n * s - n: "Subtracted the number of sides", n * n * s: "Multiplied instead of dividing"})
 
 
 @template("5.G.B.4", "175a45", "Sort quadrilaterals")

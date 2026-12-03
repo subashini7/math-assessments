@@ -195,7 +195,7 @@ def _story2(r):
         q = r.randint(2, 9)
         return f"{p} friends each buy a ticket and a ${q} snack. They pay ${p * (x + q)} in all.", "How many dollars is a ticket?", v, p, q, x, f"a ticket is {v} dollars", f"{p}({v} + {q}) = {p * (x + q)}", {x + q: "Left in the price of a snack", s(F(p * (x + q) - q, p)): "Took away only one snack"}
     w = x + r.randint(2, 20)
-    return f"A rectangle is {w} cm long. It is {2 * (w + x)} cm all the way round.", "How many cm wide is it?", v, 2, 2 * w, x, f"it is {v} cm wide", f"2{v} + {2 * w} = {2 * (w + x)}", {2 * x: "Did not halve", 2 * (w + x) - w: "Took away only one side"}
+    return f"A rectangle is {w} cm long. Its perimeter is {2 * (w + x)} cm.", "How many cm wide is it?", v, 2, 2 * w, x, f"it is {v} cm wide", f"2{v} + {2 * w} = {2 * (w + x)}", {2 * x: "Did not halve", 2 * (w + x) - w: "Took away only one side"}
 
 
 @template("7.EE.B.4.a", "6dd78f", "Solve a two-step story")

@@ -90,9 +90,10 @@ def _number(s):
 
 
 def _pair(s):
-    m = re.fullmatch(r"\(?\s*(-?\s*[\d.]+)\s*,\s*(-?\s*[\d.]+)\s*\)?", s)
+    """(x, y), each a whole number, decimal, fraction or mixed number."""
+    m = re.fullmatch(r"\(?\s*(-?[\d./ ]+?)\s*,\s*(-?[\d./ ]+?)\s*\)?", s)
     if not m: return None
-    a, b = _number(m[1].replace(" ", "")), _number(m[2].replace(" ", ""))
+    a, b = _number(m[1]), _number(m[2])
     return None if a is None or b is None else (a, b)
 
 
@@ -109,6 +110,9 @@ def parse(s, pair=False):
         return ("pair", v), unit
     if (v := _number(rest)) is not None:
         return ("num", v), unit
+    if re.fullmatch(r"[\d\s√×*·/().-]*√[\d\s√×*·/().-]*", rest):
+        # A number with a root, such as 15√3 or 15√(3) m: the unit comes off, as for any number.
+        return ("text", re.sub(r"√\((\d+)\)", r"√\1", re.sub(r"\s+", "", rest)).replace("×", "*").replace("·", "*")), unit
     # Words and expressions: compare the writing, ignoring spaces and the
     # different ways of writing a times sign. The unit stays in the text.
     return ("text", re.sub(r"\s+", "", s).replace("×", "*").replace("·", "*")), None

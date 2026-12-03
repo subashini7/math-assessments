@@ -101,12 +101,12 @@ def seq_translate(r):
 # ---- Moving graphs: the point (x, y) of the old graph goes to one point of the new one.
 FAM = {"cubic": (lambda u: f"{up(u if len(u) == 1 else f'({u})', 3)}", [(2, 8), (-2, -8), (1, 1), (-1, -1), (3, 27)], "9fa666", "0bf33e", "6660d7", "64bf1c", "cubic"),
        "fn": (None, None, "a1b380", "5be0a8", "25892b", "26c930", "function"),
-       "lin": (lambda u: f"2{u if len(u) == 1 else f'({u})'} + 1", [(2, 5), (4, 9), (-2, -3), (6, 13)], "a7ee6a", "fc4331", "ae08ce", "607b6e", "linear"),
-       "log": (lambda u: f"{L2} {u if len(u) == 1 else f'({u})'}", [(8, 3), (4, 2), (16, 4), (2, 1)], "5aa108", "d29d9f", "f0077d", "d4f1af", "logarithmic"),
-       "quad": (lambda u: f"{up(u if len(u) == 1 else f'({u})', 2)}", [(4, 16), (2, 4), (-2, 4), (6, 36)], "4ac231", "3ab01f", "f0bb59", "55ffe9", "quadratic"),
-       "rat": (lambda u: f"1 ÷ {up(u if len(u) == 1 else f'({u})', 2)}", [(2, F(1, 4)), (1, 1), (-2, F(1, 4)), (-1, 1)], "fc73da", "b20514", "439bf4", "84b277", "rational"),
-       "sqrt": (lambda u: f"√{u if len(u) == 1 else f'({u})'}", [(4, 2), (16, 4), (36, 6), (1, 1)], "ce52f3", "7a1dd4", "2c84b9", "68724e", "square root"),
-       "abs": (lambda u: f"|{u}|", [(4, 4), (-4, 4), (6, 6), (-2, 2)], "7cdf9e", "85ee01", "046773", "8e759d", "absolute value"),
+       "lin": (lambda u: f"2{u if len(u) == 1 else f'({u})'} + 1", [(2, 5), (4, 9), (-2, -3), (6, 13), (-4, -7), (8, 17)], "a7ee6a", "fc4331", "ae08ce", "607b6e", "linear"),
+       "log": (lambda u: f"{L2} {u if len(u) == 1 else f'({u})'}", [(8, 3), (4, 2), (16, 4), (2, 1), (32, 5)], "5aa108", "d29d9f", "f0077d", "d4f1af", "logarithmic"),
+       "quad": (lambda u: f"{up(u if len(u) == 1 else f'({u})', 2)}", [(4, 16), (2, 4), (-2, 4), (6, 36), (-4, 16), (-6, 36), (8, 64)], "4ac231", "3ab01f", "f0bb59", "55ffe9", "quadratic"),
+       "rat": (lambda u: f"1 ÷ {up(u if len(u) == 1 else f'({u})', 2)}", [(2, F(1, 4)), (1, 1), (-2, F(1, 4)), (-1, 1), (4, F(1, 16)), (-4, F(1, 16))], "fc73da", "b20514", "439bf4", "84b277", "rational"),
+       "sqrt": (lambda u: f"√{u if len(u) == 1 else f'({u})'}", [(4, 2), (16, 4), (36, 6), (1, 1), (64, 8), (100, 10)], "ce52f3", "7a1dd4", "2c84b9", "68724e", "square root"),
+       "abs": (lambda u: f"|{u}|", [(4, 4), (-4, 4), (6, 6), (-2, 2), (-6, 6), (8, 8), (10, 10)], "7cdf9e", "85ee01", "046773", "8e759d", "absolute value"),
        "expo": (lambda u: up(2, u), [(3, 8), (2, 4), (1, 2), (0, 1)], None, None, "9a37c8", "0a0fde", "exponential"),
        "inv": (lambda u: f"12 ÷ {u if len(u) == 1 else f'({u})'}", [(4, 3), (2, 6), (6, 2), (-4, -3), (12, 1)], "a77f04", "ce76f2", "9649a0", "3b5141", "inverse variation")}
 
@@ -126,7 +126,9 @@ def _move(r, fam, how):
         k = r.choice([2, 3, -1, -2]); g = f("x"); e, v, w = (f"{k if k > 0 else '–' if k == -1 else s(k)}" + (f"({g})" if any(c in g for c in "+÷") or g[0].isdigit() else g)), (x, y * k), {q(x * k, y): "Changed x, not y", q(x, y + k): "Added instead of multiplying"}
         if fam == "expo":
             k = r.choice([3, 5, 10]); e, v, w = f"{k} × {g}", (x, k * y), {q(k * x, y): "Changed x, not y", q(x, y + k): "Added instead of multiplying"}
-    return ask(f"{q(x, y)} is on the graph of {nb('y = ' + f('x'))}. Where does that point go on the graph of {nb('y = ' + e)}?", q(*v), {"kx": "x changes, the opposite way", "x+k": "x changes, the opposite way", "+k": "y changes", "kf": "y is multiplied"}[how], wrong={q(x, y): "Did not move it", **w})
+    # Say how it moves where the same new graph could be made in another way: a line moved up is also that line moved sideways.
+    line = fam == "lin"; how_ = {"kx": "stretched or squeezed sideways", "x+k": "moved left or right" if line else "moved", "+k": "moved up or down" if line else "moved", "kf": "flipped upside down" if k == -1 else "flipped and stretched up and down" if k < 0 else "stretched up and down"}[how]
+    return ask(f"The graph of {nb('y = ' + f('x'))} is {how_} to make the graph of {nb('y = ' + e)}. Where does the point {q(x, y)} move to?", q(*v), {"kx": "x changes, the opposite way", "x+k": "x changes, the opposite way", "+k": "y changes", "kf": "y is multiplied"}[how], wrong={q(x, y): "Did not move it", **w})
 
 
 for fam, (_, _, a, c, d, e, nm) in FAM.items():
@@ -138,7 +140,7 @@ for fam, (_, _, a, c, d, e, nm) in FAM.items():
 @template("HSF-BF.B.3", "440049", "Two changes at once")
 def move_two(r):
     x, y = 2 * signed(r, 1, 4), signed(r, 1, 6); h, k, m = signed(r, 1, 5), signed(r, 1, 6), r.choice([1, 2, 3]); e = f"{'' if m == 1 else m}f({lin(1, 'x', h)}) {'+' if k > 0 else '–'} {abs(k)}"
-    return ask(f"{pt(x, y)} is on the graph of y = f(x). Where does that point go on the graph of {nb('y = ' + e)}?", pt(x - h, m * y + k), "x changes inside the bracket, y outside it", wrong={pt(x + h, m * y + k): "Moved x the wrong way", pt(x - h, m * (y + k)): "Added before multiplying", pt(x + k, y + h): "Mixed up the two changes"})
+    return ask(f"The graph of {nb('y = f(x)')} is {'moved' if m == 1 else 'stretched up and down, then moved,'} to make the graph of {nb('y = ' + e)}. Where does the point {pt(x, y)} move to?", pt(x - h, m * y + k), "x changes inside the bracket, y outside it", wrong={pt(x + h, m * y + k): "Moved x the wrong way", pt(x - h, m * (y + k)): "Added before multiplying", pt(x + k, y + h): "Mixed up the two changes"})
 
 
 def _find_k(r, f, lo=-5):
@@ -551,7 +553,7 @@ def choose_q(r):
 def accuracy(r):
     if r.random() < .5:
         a = r.randint(6, 60); lo = r.random() < .5; h = D("0.5"); return ask(f"A {r.choice(['rope', 'room', 'wall'])} is {a} m long, to the nearest meter. What is the {'least' if lo else 'greatest'} it could really be, in meters?", dec(a - h if lo else a + h), "Half a meter either way", wrong={a - 1 if lo else a + 1: "Used a whole meter", a: "Thought it is exact", dec(a + h if lo else a - h): "Went the wrong way"})
-    t = r.choice([("A ruler marked in mm measures a pencil.", "17.3 cm", ["17.3284 cm", "20 cm"]), ("A bathroom scale marked in kg weighs a person.", "63 kg", ["63.2718 kg", "100 kg"]), ("A map is used to measure the road between two cities.", "210 miles", ["210.4637 miles", "1,000 miles"]), ("A kitchen clock times an egg.", "7 minutes", ["7.0138 minutes", "1 hour"])]); return pick(r, f"{t[0]} Which answer is as exact as it should be?", t[1], {t[2][0]: "More exact than the tool can measure", t[2][1]: "Not exact enough to be useful"})
+    t = r.choice([("A ruler marked in mm measures a pencil.", "17.3 cm", ["17.3284 cm", "20 cm"]), ("A bathroom scale marked in kg weighs a person.", "63 kg", ["63.2718 kg", "100 kg"]), ("A map gives distances to the nearest 10 miles. It is used to measure a road.", "210 miles", ["210.4637 miles", "1,000 miles"]), ("A kitchen timer shows only whole minutes. It times an egg.", "7 minutes", ["7.0138 minutes", "1 hour"])]); return pick(r, f"{t[0]} Which answer is as exact as it should be?", t[1], {t[2][0]: "More exact than the tool can measure", t[2][1]: "Not exact enough to be useful"})
 
 
 # ---- Roots and fraction powers

@@ -369,7 +369,7 @@ def two_story(r):
     a, c = r.randint(4, 25), r.randint(4, 25)
     if r.random() < .5:
         p, q = r.choice([(8, 5), (10, 6), (7, 4), (12, 9), (6, 4)]); return ask(f"{a + c} tickets are sold for ${p * a + q * c}. Adults pay ${p} and children ${q}. How many adult tickets are sold?", a, f"({p * a + q * c} – {q} × {a + c}) ÷ {p - q}", wrong={c: "Gave the child tickets", s(F(a + c, 2)): "Took them as equal", s(F(p * a + q * c, p)): "Took every ticket as an adult one"})
-    p, q = r.randint(2, 8), r.randint(2, 8); p = p if p != q else q + 1; return ask(f"2 pens and 1 pad cost ${2 * p + q}. 1 pen and 1 pad cost ${p + q}. How many dollars is a pad?", q, f"A pen is {2 * p + q} – {p + q} = {p}", wrong={p: "Gave the price of a pen", s(F(2 * p + q, 3)): "Took the prices as equal", p + q: "Gave the price of both"})
+    p, q = r.randint(2, 8), r.randint(2, 8); p = p if p != q else q + 1; return ask(f"2 pens and 1 notebook cost ${2 * p + q}. 1 pen and 1 notebook cost ${p + q}. How many dollars is a notebook?", q, f"A pen is {2 * p + q} – {p + q} = {p}", wrong={p: "Gave the price of a pen", s(F(2 * p + q, 3)): "Took the prices as equal", p + q: "Gave the price of both"})
 
 
 # ---- Functions
@@ -642,8 +642,8 @@ def flip_diag(r):
 
 @template("8.G.A.3", "61d837", "Turn about the origin")
 def turn(r):
-    a = r.choice([90, 180, 270]); cw = r.random() < .5 and a != 180; deg = 360 - a if cw else a; say = f"{a}° {'clockwise' if cw else 'counterclockwise'}" if a != 180 else "180°"
-    return _corner(r, [("rotate", deg)], f"The shape is turned {say} about the origin.", "x and y change places at 90°" if a != 180 else "Both signs change", lambda x, y: {"Turned the other way" if a != 180 else "Turned 90°, not 180°": tuple(pictures.move([(x, y)], ("rotate", 360 - deg if a != 180 else 90))[0]), "Turned the wrong amount" if a != 180 else "Changed only one sign": (-x, -y) if a != 180 else (-x, y), "Swapped x and y but not the sign": (y, x)}, False)
+    a = r.choice([90, 180, 270]); cw = r.random() < .5; deg = 360 - a if cw else a; say = f"{a}° {'clockwise' if cw else 'counterclockwise'}"
+    return _corner(r, [("rotate", deg)], f"The shape is turned {say} about the origin.", "x and y change places at 90°" if a != 180 else "Both signs change. Clockwise and counterclockwise end at the same point", lambda x, y: {"Turned the other way" if a != 180 else "Turned 90°, not 180°": tuple(pictures.move([(x, y)], ("rotate", 360 - deg if a != 180 else 90))[0]), "Turned the wrong amount" if a != 180 else "Changed only the sign of x": (-x, -y) if a != 180 else (-x, y), "Swapped x and y but not the sign": (y, x), **({"Changed only the sign of y": (x, -y)} if a == 180 else {})}, False)
 
 
 @template("8.G.A.3", "b12819", "Turn about another point")
@@ -795,7 +795,7 @@ def pyth_story(r):
     a, c, e = r.choice(TRIP); who = r.choice(KIDS); k = r.randrange(4)
     if k == 0:
         v, work, w = _pyth(a, c, e, True); return ask(f"A {e}-foot ladder leans on a wall. Its foot is {a} feet from the wall. How many feet up the wall does it reach?", v, work, wrong=w)
-    v, work, w = _pyth(a, c, e, False); t = [f"{who} walks {a} blocks east and {c} blocks north. How many blocks is it in a straight line back to the start?", f"A TV screen is {c} inches wide and {a} inches tall. How many inches is it from corner to corner?", f"A rope goes from the top of a {c}-foot pole to a point {a} feet from its foot. How many feet long is the rope?"][k - 1]; return ask(t, v, work, wrong=w)
+    v, work, w = _pyth(a, c, e, False); t = [f"{who} walks {a} blocks east and {c} blocks north. How many blocks is it in a straight line back to the start?", f"A TV screen is {c} inches wide and {a} inches tall. How many inches is it from corner to corner?", f"A rope is stretched tight from the top of {an(c)}-foot pole to the ground, {a} feet away from the bottom of the pole. How many feet long is the rope?"][k - 1]; return ask(t, v, work, wrong=w)
 
 
 @template("8.G.B.8", "9a8231", "Distance between two points")

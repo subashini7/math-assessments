@@ -667,10 +667,11 @@ def polygon(pts, sides=(), angles=(), right=(), corners=(), ticks=(), extra=(), 
         if k < len(sides) and sides[k] not in (None, ""):
             parts.append({"text": ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), "label": sides[k], "at": way(a, b) - 90})
         a0 = way(a, b); a1 = a0 + (way(a, z) - a0) % 360
-        if k in right:
+        known90 = k < len(angles) and angles[k] == "90°"            # a right angle is marked with a square, not an arc
+        if k in right or known90:
             assert abs(a1 - a0 - 90) < 1e-6, f"corner {k} is {a1 - a0:.1f} degrees, not 90"
             parts.append({"arc": [a, a0, a1], "square": True})
-        if k < len(angles) and angles[k]:
+        if k < len(angles) and angles[k] and not known90:
             parts.append({"arc": [a, a0, a1], "label": angles[k], "r": 9})
         if k < len(corners) and corners[k]:
             parts.append({"text": a, "label": corners[k], "at": (a0 + a1) / 2 + 180})
@@ -874,7 +875,7 @@ def circle(radius=None, diameter=None, sector=None, sector_label=None, chords=()
         assert 15 <= sector < 360, sector
         parts.append({"wedge": (0, 0, 1, 0, sector)})
         if sector_label:
-            parts.append({"arc": [(0, 0), 0, sector], "label": sector_label, "r": 7})
+            parts.append({"arc": [(0, 0), 0, sector], "label": sector_label, "square": sector_label == "90°", "r": 7})
     if radius is not None:
         at = -90 if sector is None else 0
         parts += [{"seg": [(0, 0), (1, 0)]}, {"text": (.5, 0), "label": radius, "at": "below" if sector is not None else "above"}]

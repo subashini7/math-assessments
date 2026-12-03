@@ -725,7 +725,7 @@ def find_gcf(r):
     w = {**{k: "A common factor, but not the greatest" for k in small}, 1: "Missed the common factors", lcm(x, y): "Found the least common multiple"}
     if r.random() < .5:
         return ask(f"What is the greatest common factor of {x} and {y}?", g, f"{x} = {g} × {a}, {y} = {g} × {b}", wrong=w)
-    return ask(f"{x} pens and {y} pads go into bags, all the same, with none left over. What is the greatest number of bags?", g, f"Greatest common factor of {x} and {y}", wrong=w)
+    return ask(f"{x} pens and {y} notebooks go into bags, all the same, with none left over. What is the greatest number of bags?", g, f"Greatest common factor of {x} and {y}", wrong=w)
 
 
 @template("6.NS.B.4", "c587f7", "Take out a common factor")

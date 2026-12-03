@@ -173,7 +173,7 @@ def trig_solve(r):
 
 @template("HSF-TF.B.7", "b5ef9e", "Use an inverse you are given")
 def trig_tech(r):
-    n, g, sn = r.choice([(10, 37, "0.6"), (20, 53, "0.8"), (50, 24, "0.4"), (10, 44, "0.7"), (20, 17, "0.3"), (40, 64, "0.9"), (50, 12, "0.2")]); h = D(n) * D(sn); return ask(f"A {n}-foot ramp rises {dec(h)} feet. A calculator gives sin<super>–1</super>({sn}) = {g}°, and sin<super>–1</super>({dec(1 - D(sn))}) = {round(math.degrees(math.asin(1 - float(sn))))}°. How many degrees is the ramp's angle?", g, f"{dec(h)} ÷ {n} = {sn}", accept=[f"{g}°"], wrong={round(math.degrees(math.asin(1 - float(sn)))): "Used the wrong ratio", sn: "Gave the sine", 90 - g: "Gave the other angle"})
+    n = 10 * r.randint(1, 6); g, sn = r.choice([(37, "0.6"), (53, "0.8"), (24, "0.4"), (44, "0.7"), (17, "0.3"), (64, "0.9"), (12, "0.2")]); h = D(n) * D(sn); return ask(f"A {n}-foot ramp rises {dec(h)} feet. A calculator gives {nb(f'sin<super>–1</super>({sn}) = {g}°')} and {nb(f'sin<super>–1</super>({dec(1 - D(sn))}) = {round(math.degrees(math.asin(1 - float(sn))))}°')}. How many degrees is the ramp's angle?", g, f"{dec(h)} ÷ {n} = {sn}", accept=[f"{g}°"], wrong={round(math.degrees(math.asin(1 - float(sn)))): "Used the wrong ratio", sn: "Gave the sine", 90 - g: "Gave the other angle"})
 
 
 @template("HSF-TF.B.7", "b92848", "Other times a wave is at that height")
@@ -373,17 +373,17 @@ STORE = [("store A", "store B"), ("Monday", "Tuesday"), ("team 1", "team 2")]
 
 @template("HSN-VM.C.7", "95aed6", "Scale a table of numbers")
 def m_sc_story(r):
-    a = [[r.randint(2, 20) * 10 for _ in "ab"] for _ in "cd"]; R = r.choice(STORE); C = ("pens", "pads"); p = r.choice([10, 20, 50]); (i, j), _ = entry(r); return ask(f"Every price goes up {p}%. What is the new price of {C[j]} at {['A', 'B'][i]}, in cents?", d_(F(a[i][j] * (100 + p), 100)), f"{a[i][j]} × {dec(D(100 + p) / 100)}", wrong={d_(F(a[i][j] * p, 100)): "Gave only the change", a[i][j] + p: "Added the percent as cents", d_(F(a[j][i] * (100 + p), 100)): "Read the wrong row"}, figure=table(("cents", *C), ("A", *a[0]), ("B", *a[1])))
+    a = [[r.randint(2, 20) * 10 for _ in "ab"] for _ in "cd"]; R = r.choice(STORE); C = ("apples", "pears"); p = r.choice([10, 20, 50]); (i, j), _ = entry(r); return ask(f"Every price goes up {p}%. What is the new price of {C[j]} at {['A', 'B'][i]}, in cents?", d_(F(a[i][j] * (100 + p), 100)), f"{a[i][j]} × {dec(D(100 + p) / 100)}", wrong={d_(F(a[i][j] * p, 100)): "Gave only the change", a[i][j] + p: "Added the percent as cents", d_(F(a[j][i] * (100 + p), 100)): "Read the wrong row"}, figure=table(("cents", *C), ("A", *a[0]), ("B", *a[1])))
 
 
 @template("HSN-VM.C.6", "1a7619", "Combine two tables")
 def m_data(r):
-    a = [[r.randint(5, 40) for _ in "ab"] for _ in "cd"]; p = [r.randint(2, 9), r.randint(2, 9)]; i = r.randrange(2); return ask(f"Pens are ${p[0]} and pads ${p[1]}. How many dollars does {['A', 'B'][i]} take in?", a[i][0] * p[0] + a[i][1] * p[1], f"{a[i][0]} × {p[0]} + {a[i][1]} × {p[1]}", wrong={sum(a[i]) * sum(p): "Added before multiplying", a[1 - i][0] * p[0] + a[1 - i][1] * p[1]: "Read the wrong row", a[0][i] * p[0] + a[1][i] * p[1]: "Read a column, not a row"}, figure=table(("sold", "pens", "pads"), ("A", *a[0]), ("B", *a[1])))
+    a = [[r.randint(5, 40) for _ in "ab"] for _ in "cd"]; p = [r.randint(2, 9), r.randint(2, 9)]; i = r.randrange(2); return ask(f"Hats are ${p[0]} and mugs ${p[1]}. How many dollars does {['A', 'B'][i]} take in?", a[i][0] * p[0] + a[i][1] * p[1], f"{a[i][0]} × {p[0]} + {a[i][1]} × {p[1]}", wrong={sum(a[i]) * sum(p): "Added before multiplying", a[1 - i][0] * p[0] + a[1 - i][1] * p[1]: "Read the wrong row", a[0][i] * p[0] + a[1][i] * p[1]: "Read a column, not a row"}, figure=table(("sold", "hats", "mugs"), ("A", *a[0]), ("B", *a[1])))
 
 
 @template("HSN-VM.C.6", "e0b9fa", "A matrix of real things")
 def m_model(r):
-    R, w = r.choice([(("cat", "dog"), "toys"), (("red", "blue"), "pens"), (("green", "black"), "hats")]); a = [[r.randint(2, 40) for _ in "ab"] for _ in "cd"]; (i, j), say = entry(r); return ask(f"Shop A sells {a[0][0]} {R[0]} {w} and {a[0][1]} {R[1]} {w}. Shop B sells {a[1][0]} and {a[1][1]}. Each row is a shop and each column a kind. What is the {say} number?", a[i][j], "Find the row, then the column", wrong={a[j][i] if i != j else a[1 - i][1 - j]: "Swapped rows and columns" if i != j else "Read the opposite corner", a[i][1 - j]: "Read the wrong column"})
+    R, w = r.choice([(("cat", "dog"), "toys"), (("red", "blue"), "pens"), (("green", "black"), "hats")]); a = [[r.randint(2, 40) for _ in "ab"] for _ in "cd"]; (i, j), say = entry(r); return ask(f"Shop A sells {a[0][0]} {R[0]} {w} and {a[0][1]} {R[1]} {w}. Shop B sells {a[1][0]} and {a[1][1]} respectively. Each row is a shop and each column a kind. What is the {say} number?", a[i][j], "Find the row, then the column", wrong={a[j][i] if i != j else a[1 - i][1 - j]: "Swapped rows and columns" if i != j else "Read the opposite corner", a[i][1 - j]: "Read the wrong column"})
 
 
 @template("HSN-VM.C.9", "75c742", "Order matters when multiplying")

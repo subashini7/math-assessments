@@ -178,18 +178,18 @@ def sys_eq(r):
 @template("HSA-CED.A.3", "603077 770f05 857eb8", "Choose an inequality for a limit")
 def sys_ineq(r):
     a, c = r.sample(range(3, 15), 2); T = 10 * r.randint(8, 30); least = r.random() < .4
-    return pick(r, f"x pens cost ${a} each and y pads cost ${c} each. You {'must spend at least' if least else 'can spend up to'} ${T}. Which fits?", f"{a}x + {c}y {GE if least else LE} {T}", {f"{a}x + {c}y {LE if least else GE} {T}": "Sign the wrong way round", f"{c}x + {a}y {GE if least else LE} {T}": "Swapped the prices"})
+    return pick(r, f"x pens cost ${a} each and y notebooks cost ${c} each. You {'must spend at least' if least else 'can spend up to'} ${T}. Which fits?", f"{a}x + {c}y {GE if least else LE} {T}", {f"{a}x + {c}y {LE if least else GE} {T}": "Sign the wrong way round", f"{c}x + {a}y {GE if least else LE} {T}": "Swapped the prices"})
 
 
 @template("HSA-CED.A.3", "11bce5", "Write an equation with a limit")
 def con_eq(r):
-    p = 2 * r.randint(15, 60); a = r.randint(3, p // 2 - 3); return ask(f"A rectangle is x cm by y cm. It is {p} cm all the way round and x is {a}. What is y?", p // 2 - a, f"2x + 2y = {p}", wrong={p - a: "Took away only one side", p - 2 * a: "Did not halve what was left", p // 2: "Found both sides together"})
+    p = 2 * r.randint(15, 60); a = r.randint(3, p // 2 - 3); return ask(f"A rectangle is x cm by y cm. Its perimeter is {p} cm and x is {a}. What is y?", p // 2 - a, f"2x + 2y = {p}", wrong={p - a: "Took away only one side", p - 2 * a: "Did not halve what was left", p // 2: "Found both sides together"})
 
 
 @template("HSA-CED.A.3", "356780", "Count what a limit allows")
 def con_ineq(r):
     w, p, n = r.choice([30, 40, 50]), r.choice([60, 70, 80, 90]), r.randint(5, 12); e = r.randint(1, w - 1); T = p * r.randint(2, 3); m = T + w * n + e
-    return ask(f"A lift holds up to {big(m)} kg. {T // p} people of {p} kg get in with boxes of {w} kg each. What is the greatest number of boxes?", n, f"{T} + {w}n ≤ {m}", wrong={n + 1: "Rounded up, which is too heavy", m // w: "Left out the people"})
+    return ask(f"An elevator holds up to {big(m)} kg. {T // p} people of {p} kg get in with boxes of {w} kg each. What is the greatest number of boxes?", n, f"{T} + {w}n ≤ {m}", wrong={n + 1: "Rounded up, which is too heavy", m // w: "Left out the people"})
 
 
 @template("HSA-CED.A.3", "43db98", "Does the answer make sense")
