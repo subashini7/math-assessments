@@ -12,6 +12,11 @@ have been read:
 
     python3 record_paper.py <sha1> --diagnose '{"A9": "No working shown; likely a guess"}'
 
+If the method was right and the answer wrong only through its unit, or a copying,
+carrying or arithmetic slip, say so. The planner then does not go back to easier skills:
+
+    python3 record_paper.py <sha1> --cause '{"BZ8": "slip", "C10": "units"}'
+
 Anything the spec can already explain is filled in automatically from
 `common_wrong_answers`, so only the genuinely new mistakes need a reader.
 """
@@ -83,6 +88,8 @@ def main():
     ap.add_argument("sha1", help="the id prepare_inbox.py printed for the image")
     ap.add_argument("--readings", help='JSON {"A1": "...", ...}; omit to read stdin')
     ap.add_argument("--diagnose", help='JSON {"A9": "why it went wrong"}')
+    ap.add_argument("--cause", help='JSON {"A9": "slip"}: "units" or "slip" where the method was right, '
+                                    '"" to take it back')
     ap.add_argument("--unsure", nargs="*", default=[],
                     help="question ids whose handwriting is genuinely ambiguous; "
                          "these are held out of the skill record until confirmed")
@@ -101,17 +108,28 @@ def main():
                  "--readings plus explicit question text (not supported yet).")
     spec = json.loads(spec_path.read_text())
 
-    # --- diagnoses only: attach to an existing record and stop -------------
-    if args.diagnose and not args.readings:
+    causes = json.loads(args.cause) if args.cause else {}
+    if bad := {i: c for i, c in causes.items() if c not in ("units", "slip", "")}:
+        sys.exit(f'--cause takes "units", "slip" or "", not {bad}')
+
+    # --- diagnoses or causes only: attach to an existing record and stop ---
+    if (args.diagnose or args.cause) and not args.readings:
         if not paper:
             sys.exit(f"No record at {dest} yet; record the readings first.")
-        given = json.loads(args.diagnose)
+        given = json.loads(args.diagnose) if args.diagnose else {}
+        wrong = {q["id"] for q in paper["questions"] if q["right"] is False}
+        if not set(causes) <= wrong:
+            sys.exit(f"--cause is for wrong answers; not {', '.join(sorted(set(causes) - wrong))}")
         for q in paper["questions"]:
+            if causes.get(q["id"]):
+                q["cause"] = causes[q["id"]]
+            elif q["id"] in causes:
+                q.pop("cause", None)
             if q["id"] in given:
                 q["diagnosis"] = given[q["id"]]
                 q["diagnosis_source"] = "read from the working crop"
         dest.write_text(json.dumps(paper, indent=2, ensure_ascii=False))
-        print(f"attached {len(given)} diagnosis(es) -> {dest}")
+        print(f"attached {len(given)} diagnosis(es), {len(causes)} cause(s) -> {dest}")
         write_card(dest)
         return
 
@@ -133,6 +151,9 @@ def main():
             if q.get("diagnosis") and q.get("diagnosis_source") != "spec"
             and str(q.get("reading")) == str(readings.get(q["id"]))}
 
+    kept_cause = {q["id"]: q["cause"] for q in paper.get("questions", [])
+                  if q.get("cause") and str(q.get("reading")) == str(readings.get(q["id"]))}
+
     questions = []
     for q in spec["questions"]:
         r = rows[q["id"]]
@@ -143,6 +164,7 @@ def main():
                 diag = r["diagnosis"]            # the spec already knew this mistake
             else:
                 diag = given_diag.get(q["id"]) or kept.get(q["id"])
+        cause = None if r["right"] else causes.get(q["id"], kept_cause.get(q["id"]))
         questions.append({
             "id": q["id"], "number": q["number"], "text": q["text"],
             "standard": q["standard"], "skill": q["skill"],
@@ -153,6 +175,7 @@ def main():
             "diagnosis": diag,
             "diagnosis_source": ("spec" if diag and diag == r["diagnosis"]
                                  else ("read from the working crop" if diag else None)),
+            **({"cause": cause} if cause else {}),
             # A reader transcribed this from a crop, so it is confirmed unless
             # the handwriting was called out as ambiguous.
             "needs_review": unsure,

@@ -205,8 +205,13 @@ up some other way.
 Four reasons are weighed on every sheet, with a quota so none crowds the others
 out (4 / 3 / 1 / 2 of ten questions; unused slots go to the others):
 
-- **Failure** — something is known to be wrong. Retest it, and if it has failed
-  twice, test what it rests on.
+- **Failure** — something is known to be wrong. Retest it. If the *method* has
+  failed twice, test what it rests on too. A missing unit, or a copying, carrying
+  or arithmetic slip in a right method, does not count towards that, and neither
+  do old mistakes once the method has been right on three different days. It goes
+  back one grade at a time: grade 3 is reached only if the grade 4 skill fails too. When at
+  least half the misses are units or slips, a batch asks the skill again on a
+  second sheet instead, and for units it picks questions that need one.
 - **Coverage** — a standard in the grade roster nobody has been asked about.
   The student's own grade first, so gaps are found before they are inherited. Then standards
   already asked with components never asked, which the plan names.
@@ -245,6 +250,12 @@ A mastery figure from a handful of questions would lie — 1 out of 1 is not
 - It has been right twice with no mistakes, or three times in a row on different
   days since the last mistake. Answers from one sitting are one piece of evidence.
 
+Older sheets asked some standards whole (5.MD.C.5) that are now asked by their lettered
+parts (5.MD.C.5.b). A right answer on a part counts towards the parent's run and its
+review date. If the parent's misses were mostly units, it counts only with the same kind
+of unit: a height in cm does not settle leaving out cm³. A wrong answer stays with the
+part, which is retested itself.
+
 Otherwise it is **ok** (right so far, or recovered with parts never asked),
 **shaky** (one mistake) or **weak** (two or more). Every skill also carries a
 Wilson 90% interval as context, and the graph prints what each skill still needs.
@@ -253,7 +264,7 @@ Thresholds are set for how much evidence actually accumulates here: a skill gets
 one or two questions per 10-question test. The cut is 58% rather than 60%
 because 4/4 puts the low end at 59.65%, and missing "strong" by 0.0004 is an
 artifact of where the bar sits. "Weak" lands at two wrong with nothing right,
-which is also when `skills.py` starts walking back to prerequisites.
+and `skills.py` walks back to prerequisites only if the method is what failed.
 
 ### Two levels: standards and components
 

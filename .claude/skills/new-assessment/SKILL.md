@@ -36,7 +36,7 @@ tracked file or commit message.
 ```
 $V new_sheet.py --student NAME --dry --seed 7          # show the questions, write nothing
 $V new_sheet.py --student NAME --seed 7                # the same sheet, written
-$V new_sheet.py --student NAME --sheets 3 --seed 7     # a batch, no standard repeated
+$V new_sheet.py --student NAME --sheets 3 --seed 7     # a batch, planned together
 $V new_sheet.py --student NAME --grade 3 --seed 7      # a one-off kept inside one grade
 ```
 

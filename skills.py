@@ -56,15 +56,76 @@ def component_record(papers):
                 r["history"].append((p.get("date") or "", q["right"]))
                 if not q["right"] and q.get("diagnosis"):
                     r["diagnoses"].append(q["diagnosis"])
+    credit, _ = credit_from_parts(papers)
     for r in by.values():
-        r["streak"], r["streak_days"] = _streak(r["history"])
+        r["streak"], r["streak_days"] = _streak(_with(r["history"], credit.get(r["standard"])))
     return dict(by)
+
+
+def _with(history, days):
+    """A history with right answers on `days` added, in date order."""
+    return sorted(history + [(d, True) for d in days or []], key=lambda h: h[0])
+
+
+def _power(expected):
+    """The kind of unit an answer has: cubic, square, or neither."""
+    return next((p for p in "³²" if p in (expected or "")), "")
+
+
+def credit_from_parts(papers):
+    """What answers on lettered parts say about a parent that was asked directly.
+
+    Older sheets asked 5.MD.C.5; the templates ask 5.MD.C.5.a, .b and .c. Nothing is
+    filed under the parent any more, so without this it would stay weak, or due for
+    review, for good. Returns ({parent: [day of each right answer]}, {parent: day a part
+    was last asked}). A wrong answer is not passed up: the part is retested itself.
+
+    Where the parent's misses were mostly units, only an answer with the same kind of
+    unit counts. A height in cm does not show that volume needs cm³.
+    """
+    parent = parent_of(load_syllabus())
+    answered = [(p.get("date") or "", q) for p in sorted(papers, key=lambda p: p.get("date") or "")
+                for q in p.get("questions", []) if q.get("standard") and counts(q)]
+    misses = {}
+    for _, q in answered:
+        m = misses.setdefault(q["standard"], [])
+        if not q["right"]:
+            m.append(q)
+    right, last = {}, {}
+    for day, q in answered:
+        up = parent.get(q["standard"])
+        if up not in misses:
+            continue
+        last[up] = day
+        units = [m for m in misses[up] if cause_of(m) == "units"]
+        if q["right"] and (not units or 2 * len(units) < len(misses[up])
+                           or _power(q.get("expected")) in {_power(m.get("expected")) for m in units}):
+            right.setdefault(up, []).append(day)
+    return right, last
 
 
 def _streak(history):
     """Right answers in a row since the last mistake, and on how many different days."""
     n = next((i for i, (_, ok) in enumerate(reversed(history)) if not ok), len(history))
     return n, len({day for day, _ in history[len(history) - n:]})
+
+
+# How mark.py and the templates word a right number with a wrong or missing unit.
+UNITS_ONLY = ("Correct number", "Right number", "Gave the answer in ")
+
+
+def cause_of(q):
+    """Why a wrong answer was wrong, when it was not the skill itself: "units" (the
+    number was right) or "slip" (right method, but a copying, carrying or arithmetic
+    slip). None for everything else, including when nobody can tell.
+
+    Whoever reads the working says so with record_paper.py --cause. A units miss the
+    code explained is recognised by its wording."""
+    if q.get("cause"):
+        return q["cause"]
+    if q.get("diagnosis_source") == "spec" and (q.get("diagnosis") or "").startswith(UNITS_ONLY):
+        return "units"
+    return None
 
 
 def counts(q):
@@ -92,7 +153,8 @@ def record(papers):
     without conflict, count - a disputed reading is not evidence about a skill."""
     by = defaultdict(lambda: {"right": 0, "wrong": 0, "unsure": 0,
                               "diagnoses": [], "papers": [], "description": None,
-                              "history": [], "asked": set()})
+                              "history": [], "asked": set(),
+                              "causes": {"units": 0, "slip": 0}, "method": []})
     # Oldest paper first, so `history` reads in the order the child did them.
     for p in sorted(papers, key=lambda p: p.get("date") or ""):
         for q in p.get("questions", []):
@@ -112,15 +174,24 @@ def record(papers):
                 r["wrong"] += 1
                 if q.get("diagnosis"):
                     r["diagnoses"].append(q["diagnosis"])
+                if cause_of(q):
+                    r["causes"][cause_of(q)] += 1
+            # Whether the method was right. With only the unit wrong it was. A slip
+            # says nothing either way.
+            if q.get("right") is not None and cause_of(q) != "slip":
+                r["method"].append((p.get("date") or "", q["right"] or cause_of(q) == "units"))
             if q.get("right") is not None:
                 r["history"].append((p.get("date") or "", q["right"]))
                 r["asked"].update(q.get("learning_component_ids") or [])
                 for cid in q.get("learning_component_ids") or []:
                     r.setdefault("part_history", {}).setdefault(cid, []).append(
                         (p.get("date") or "", q["right"]))
+    credit, part_asked = credit_from_parts(papers)
     for code, r in by.items():
+        days = credit.get(code)
         h = r["history"]
-        r["streak"], r["streak_days"] = _streak(h)
+        r["streak"], r["streak_days"] = _streak(_with(h, days))
+        r["method"] = _with(r["method"], days)
         # The standard's streak can come entirely from its easy parts: 5.NBT.B.5 was
         # "mastered" on four right answers while 3-digit x 3-digit, the size she keeps
         # getting wrong, had one right since its last miss. A part still failing by
@@ -128,11 +199,11 @@ def record(papers):
         r["parts_failing"] = sorted(
             cid for cid, ph in r.pop("part_history", {}).items()
             if status({"right": sum(ok for _, ok in ph), "wrong": sum(not ok for _, ok in ph),
-                       "streak_days": _streak(ph)[1]}) in ("weak", "shaky"))
+                       "streak_days": _streak(_with(ph, days))[1]}) in ("weak", "shaky"))
         r["unasked"] = {c: d for c, d in prereq.sheet_components(code).items()
                         if c not in r["asked"]}
         r["asked"] = sorted(r["asked"])
-        r["last_asked"] = h[-1][0] if h else None
+        r["last_asked"] = max(h[-1][0], part_asked.get(code, "")) if h else None
     for e in ask_again(papers):
         if e["standard"] in by:
             r = by[e["standard"]]
@@ -161,6 +232,27 @@ def status(r):
     if r["wrong"] >= 1:
         return "shaky"
     return "ok"
+
+
+def method_failing(r):
+    """Whether the mistakes point at what a skill rests on: the method itself wrong
+    twice, and not right since on three different days. Leaving out cm³, or dropping a
+    carry in a long multiplication, is no reason to ask about 6 × 4 = 4 × __."""
+    m = r.get("method", [])
+    return sum(not ok for _, ok in m) >= 2 and _streak(m)[1] < MASTERED_STREAK
+
+
+def one_step_back(code, before):
+    """Whether `before` is at most one grade below `code`. A grade 5 skill goes back to
+    grade 4; only if that fails too does its own walk reach grade 3."""
+    g, b = prereq.grade_of(code), prereq.grade_of(before)
+    return g is None or g - (b or 0) <= 1
+
+
+def main_cause(r):
+    """"units" or "slip" if at least half of the misses were that, otherwise None."""
+    cause, n = max(r.get("causes", {"": 0}).items(), key=lambda kv: kv[1])
+    return cause if n and 2 * n >= r["wrong"] else None
 
 
 SYLLABUS = HERE / "cache" / "syllabus.json"
@@ -264,8 +356,9 @@ def plan_tests(rec, comp=None, base_grade=None, n=10, quota=None, coverage_grade
                today=None, only_grade=None, can_ask=None):
     """What the next sheet should ask, weighing all three reasons at once.
 
-    FAILURE   something is known to be wrong - retest it, and if it has failed
-              twice, test what it rests on.
+    FAILURE   something is known to be wrong - retest it. If the method has failed
+              twice, test what it rests on too. If the misses are mostly units or
+              slips, a batch asks it on a second sheet instead.
     COVERAGE  a standard in the grade roster that has never been asked about.
               Work bottom-up: the student's grade first, then the next, so gaps
               are found before they are inherited.
@@ -324,7 +417,7 @@ def plan_tests(rec, comp=None, base_grade=None, n=10, quota=None, coverage_grade
 
     def add(code, why, source, grade):
         bucket = "failure" if source.startswith("failure") else source
-        if code in seen or len(picks) >= n or used.get(bucket, 0) >= quota.get(bucket, n):
+        if (code in seen and source != "failure-practice") or len(picks) >= n or used.get(bucket, 0) >= quota.get(bucket, n):
             return
         if inside is not None and code not in inside:
             return
@@ -345,6 +438,7 @@ def plan_tests(rec, comp=None, base_grade=None, n=10, quota=None, coverage_grade
                                      or prereq.describe(code),
                       "focus": [name for _, name in parts] or None,
                       "focus_ids": [cid for cid, _ in parts],
+                      "cause": main_cause(rec[code]) if code in rec else None,
                       "again": (rec.get(code) or {}).get("again", []),
                       "unasked_ids": sorted(rec[code].get("unasked", {}) if code in rec
                                             else prereq.sheet_components(code)),
@@ -406,11 +500,15 @@ def plan_tests(rec, comp=None, base_grade=None, n=10, quota=None, coverage_grade
             continue
         g = level_of(code)
         add(code, f"wrong {r['wrong']} of {r['right'] + r['wrong']}", "failure", g)
-        if st == "weak":
+        if st == "weak" and not method_failing(r):
+            if n > 10 and main_cause(r) and any(p["standard"] == code for p in picks):
+                add(code, {"units": "mostly units mistakes", "slip": "mostly slips in a right method"}[main_cause(r)]
+                    + ": more practice", "failure-practice", g)
+        elif st == "weak":
             try:
                 for p in prereq.prerequisites(code)[0]:
-                    if not mastered(p):
-                        add(p, f"{code} has failed twice and rests on this", "failure-prereq",
+                    if not mastered(p) and one_step_back(code, p):
+                        add(p, f"the method for {code} has failed twice and rests on this", "failure-prereq",
                             level_of(p))
             except RuntimeError:
                 pass
@@ -480,10 +578,10 @@ def tag(grade):
 def deal(picks, sheets):
     """Spread one batch's picks across `sheets` sheets of 10.
 
-    The batch is planned as a whole (so no standard is asked twice in it), then
-    dealt bucket by bucket - failures, then coverage, then readiness - each pick
-    to the sheet with the fewest so far. Every sheet gets its share of each
-    reason, instead of sheet 1 taking all the failures.
+    The batch is planned as a whole, then dealt bucket by bucket - failures, then
+    coverage, then readiness - each pick to the sheet with the fewest so far. Every
+    sheet gets its share of each reason, instead of sheet 1 taking all the failures.
+    A standard asked twice for practice goes on two different sheets.
     """
     out = [[] for _ in range(sheets)]
     order = {"failure": 0, "coverage": 1, "readiness": 2, "review": 3}
@@ -493,7 +591,7 @@ def deal(picks, sheets):
         groups.setdefault(bucket, []).append(pk)
     for bucket in sorted(groups, key=lambda b: order.get(b, 9)):
         for pk in groups[bucket]:
-            min(out, key=len).append(pk)
+            min(out, key=lambda s: (len(s) >= 10, any(p["standard"] == pk["standard"] for p in s), len(s))).append(pk)
     return out
 
 
@@ -525,7 +623,7 @@ def main():
         out = plan_tests(rec, comp, n=10 * k, quota=quota, only_grade=args.grade)
         if out is None:
             sys.exit("No cache/syllabus.json.")
-        head = "NEXT SHEET — 10 questions" if k == 1 else f"NEXT {k} SHEETS — {10 * k} questions, no standard repeated"
+        head = "NEXT SHEET — 10 questions" if k == 1 else f"NEXT {k} SHEETS — {10 * k} questions, a standard repeated only for practice"
         print(f"{WHO.name}, {students.show_level(WHO.grade)}"
               + (f" (sheet kept to {students.show_level(args.grade)})" if args.grade else ""))
         print(head + "\n")

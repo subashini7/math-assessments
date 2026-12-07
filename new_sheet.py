@@ -1,7 +1,7 @@
 """Make a student's next sheet: plan it, fill it from templates, and write the PDF.
 
     python3 new_sheet.py --student Maya              # one sheet
-    python3 new_sheet.py --student Maya --sheets 3   # a batch, no standard repeated
+    python3 new_sheet.py --student Maya --sheets 3   # a batch, planned together
     python3 new_sheet.py --student Maya --dry        # show the questions, write nothing
 
 The planner (skills.py) picks the standards and says why. For each, the template that
@@ -47,11 +47,20 @@ def unmarked():
     return sorted(f.stem for f in WHO.questions.glob("*.json") if f.stem not in done)
 
 
+def wants_unit(t):
+    """Whether a template ever asks for an answer with its unit."""
+    r = random.Random(0)
+    return any(templates.make(t, r)["unit_required"] for _ in range(20))
+
+
 def pick_template(pick, parts_map, count, rng):
     """Failing parts first, then what is to be asked again in a new way, then parts
-    never asked, then whatever was used least."""
+    never asked, then whatever was used least. Where the misses were units, only
+    templates that ask for one, if there are any."""
     focus, unasked, again = set(pick["focus_ids"]), set(pick["unasked_ids"]), {e["template"] for e in pick["again"]}
     ts = templates.for_standard(pick["standard"], parts_map)
+    if pick.get("cause") == "units":
+        ts = [t for t in ts if wants_unit(t)] or ts
     rng.shuffle(ts)
     return max(ts, key=lambda t: (len(focus & set(t["parts"])), t["key"] in again, len(unasked & set(t["parts"])), -count.get(t["key"], 0)))
 
@@ -59,8 +68,11 @@ def pick_template(pick, parts_map, count, rng):
 def fill(pick, parts_map, texts, count, rng):
     t = pick_template(pick, parts_map, count, rng)
     like = next((e.get("like") for e in pick["again"] if e["template"] == t["key"]), None) or ""
+    unit = pick.get("cause") == "units" and wants_unit(t)
     for _ in range(200):
         q = templates.make(t, rng)
+        if unit and not q["unit_required"]:
+            continue
         key = (templates.wording(q["text"]), json.dumps(q["figure"]))
         if key not in texts and re.search(like, q["text"].replace("<br/>", " ").replace(templates.NBSP, " ")):
             break                       # after 200 tries a repeat is better than no question

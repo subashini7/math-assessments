@@ -123,6 +123,18 @@ worse than none.
 Name the step, not the topic: "subtracted without borrowing across the zeros" is
 useful; "struggles with decimals" is not.
 
+**Say when the method was right.** If only the unit was wrong, or the working shows
+a right method with a copying, carrying or arithmetic slip, record that as well:
+
+```
+$V record_paper.py <sha1> --student NAME --cause '{"C2":"slip","C7":"units"}'
+```
+
+Two wrong answers without a cause send the planner back to easier skills, so a
+dropped carry left unmarked puts grade 3 questions on a grade 5 sheet. Leave the
+cause out when the method was wrong, or when the page does not show which it was.
+Units misses printed as `[code]` are recognised without it.
+
 **Do not re-run `--readings` after attaching diagnoses** unless a reading
 changed — diagnoses only survive when the reading is unchanged.
 
