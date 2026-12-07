@@ -195,6 +195,10 @@ def same(a, b, units=True):
     if "×" in str(b) and "x" not in str(b).lower():
         a = re.sub(r"[xX]", "×", str(a))                # a times sign written as a letter x
     pair = _is_pair(b)
+    if re.fullmatch(r"\s*[-−–]?\$?[1-9]\d{0,2}(,\d{3})+(\.\d+)?(\s*[A-Za-z°¢][^,]*)?\s*", str(b)):
+        # The spec writes 755030 as "755,030". Its commas are always thousands; only
+        # the child's can be decimal points (see parse).
+        b = str(b).replace(",", "")
     (ka, ua), (kb, ub) = parse(a, pair), parse(b, pair)
     if kb[0] == "num" and abs(kb[1]) >= 1000 and re.fullmatch(r"\D*\d{1,3}(,\d{3})+(\.\d+)?(\D.*)?", str(a)):
         # "25,145" for 25145. Only where the expected answer is that big: elsewhere a

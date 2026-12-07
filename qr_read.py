@@ -31,6 +31,13 @@ def _candidates(bgr):
         for label, src in (("plain", bgr), ("contrast", clahe), ("sharpened", sharp)):
             yield (f"{label} x{scale}",
                    cv2.resize(src, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC))
+    # Coloured marker over the code's white margin hides it from the detector (seen
+    # on Test CC). The print is near-black in every channel and marker is not, so
+    # take the brightest channel, close thin streaks, and keep only what is dark.
+    ink = cv2.morphologyEx(bgr.max(axis=2), cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
+    for cut in (120, 140, 100):
+        yield (f"black print only (<{cut})",
+               cv2.cvtColor(((ink > cut) * 255).astype(np.uint8), cv2.COLOR_GRAY2BGR))
 
 
 def decode(bgr, verbose=True):
