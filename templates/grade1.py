@@ -71,7 +71,7 @@ def halves(r):
 @template("1.G.A.3", "b3bada", "More parts means smaller parts")
 def smaller_share(r):
     thing, who = r.choice(["pizza", "pie", "cake", "pancake"]), r.sample(KIDS, 3)
-    eats = {f"the whole {thing}": 4, f"one half of a {thing}": 2, f"one fourth of a {thing}": 1}
+    eats = {f"a whole {thing}": 4, f"one half of a {thing}": 2, f"one fourth of a {thing}": 1}
     parts = r.sample(list(eats), 3)
     most = r.random() < .5
     ans = who[parts.index((max if most else min)(parts, key=eats.get))]
