@@ -45,9 +45,13 @@ def compose(r):
     if r.random() < .5:
         parts, name = [{"poly": tri(k)} for k in range(n)], "triangles"
     else:
-        cols = {2: 2, 3: 3, 4: 2, 6: 3}[n]
-        parts = [{"poly": [[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1]]}
-                 for x, y in ((k % cols, k // cols) for k in range(n))]
+        # Squares in one row make a long thin rectangle, which align_and_crop.py
+        # took for an answer box (student 2, sheet C). Three go in an L, which is
+        # not a rectangle; the others in two rows.
+        n = {2: 4}.get(n, n)
+        cells = {3: [(0, 0), (1, 0), (0, 1)], 4: [(0, 0), (1, 0), (0, 1), (1, 1)],
+                 6: [(x, y) for y in range(2) for x in range(3)]}[n]
+        parts = [{"poly": [[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1]]} for x, y in cells]
         name = "squares"
     return ask(f"How many small {name} make this big shape?", n, f"Count them: {n}",
                wrong={n + 1: "Counted one twice", n - 1: "Missed one"}, figure={"kind": "diagram", "parts": parts})

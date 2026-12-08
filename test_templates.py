@@ -8,6 +8,12 @@ Fails if a template ever writes a question its own key would mark wrong, or woul
 wrong when a point is written with decimals or a root with its unit. Also fails if a
 question does not fit its box, prints a line ending inside a word or a choice A that is
 easy to miss, or has a picture that cannot be drawn. Lists the parts no template asks.
+
+TODO: also fail a picture that align_and_crop.py would take for an answer box: a
+closed rectangle about 2.2 to 7 times as wide as it is tall, such as a strip of
+blocks. Draw each figure, run the same box finding on it, and fail on any hit. The
+grade 1 squares picture did this on a real sheet (student 2, sheet C) and was fixed
+by hand. See "After the first version" in Plan.md.
 """
 import argparse, json, random, re
 from pathlib import Path
