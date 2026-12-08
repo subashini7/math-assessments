@@ -2,12 +2,17 @@
 Uses the 10 printed answer boxes as alignment targets. Orientation and mirroring come
 from where the QR sits (top-right)."""
 import cv2, json, numpy as np, sys
+# --source NAME: the photo's original file name, when the image passed is a working
+# copy. A camera-page name carries the QR payload (see qr_read.decode).
+source = None
+if "--source" in sys.argv:
+    i = sys.argv.index("--source"); source = sys.argv[i + 1]; del sys.argv[i:i + 2]
 img = cv2.imread(sys.argv[1]); out = sys.argv[2]; specdir = sys.argv[3]
 PW, PH = 595.28, 841.89
 MX0, MY0, MW, MH = 26, 26, PW - 52, PH - 52
 
 import qr_read
-val, qpts = qr_read.decode(img)
+val, qpts = qr_read.decode(img, name=source)
 # Manual fallback for a QR that is printed but unreadable (steep angle, written
 # over): the caller names the spec and says where the QR sits in this image, as
 # fractions "x,y" of width and height. Position is all the QR contributes to
@@ -93,34 +98,66 @@ Y = [spec["questions"][r * 2]["regions"]["answer"][1]
      + spec["questions"][r * 2]["regions"]["answer"][3] / 2 for r in range(5)]
 SPN = float(np.median(np.diff(Y)))                               # row pitch, normalised
 YQR = 0.0468                                                     # QR centre y, same frame
-steps_all = []
-for ci in (0, 1):
-    idx = np.where(col == ci)[0]
-    if len(idx) >= 2: steps_all += list(-np.diff(pu[idx[np.argsort(-pu[idx])]]))
-if not steps_all: sys.exit("too few answer boxes to find the row pitch -> ask for retake")
-sp0 = np.median(steps_all)
-mult = np.round(np.array(steps_all) / sp0); mult[mult == 0] = 1
-sp = float(np.median(np.array(steps_all) / mult))                # one row, in pixels
-
+# Box widths: every answer box is printed the same size, and in a photo the size
+# changes only gradually from row to row.
+widths = np.array([max(np.linalg.norm(b[(k + 1) % 4] - b[k]) for k in range(4)) for b in boxes])
 # Anchor rows on the QR, not on the topmost box found. If the top box of a column
 # is missed, "first box = row 0" shifts every crop in that column by one row and
 # silently files each answer under the wrong question.
 puq = float((qc - mu) @ up)
+
+
+def assign(use):
+    """Rows for the boxes in `use`: ({column: (box indices, rows)}, None), or
+    (None, why not)."""
+    steps_all = []                      # row pitch, across both columns, robust to gaps
+    for ci in (0, 1):
+        idx = np.where((col == ci) & use)[0]
+        if len(idx) >= 2: steps_all += list(-np.diff(pu[idx[np.argsort(-pu[idx])]]))
+    if not steps_all: return None, "too few answer boxes to find the row pitch -> ask for retake"
+    sp0 = np.median(steps_all)
+    mult = np.round(np.array(steps_all) / sp0); mult[mult == 0] = 1
+    sp = float(np.median(np.array(steps_all) / mult))            # one row, in pixels
+    plan = {}
+    for ci in (0, 1):
+        idx = np.where((col == ci) & use)[0]
+        if len(idx) < 2: continue
+        order = idx[np.argsort(-pu[idx])]                        # top to bottom
+        if len(order) == 5:
+            # A full column needs no anchor: five boxes top-to-bottom are rows 0-4.
+            # The QR formula assumes a uniform row pitch, which a steeply angled
+            # photo breaks - near rows are taller than far ones, so the median pitch
+            # mis-rounds the top row and two boxes collide. Seen on a real sheet.
+            rows = np.arange(5)
+        else:
+            rows = np.round((puq - pu[order]) / sp - (Y[0] - YQR) / SPN).astype(int)
+        if len(set(rows)) != len(rows) or rows.min() < 0 or rows.max() > 4:
+            return None, f"column {ci}: rows {list(rows)} are not a sane 0-4 -> ask for retake"
+        plan[ci] = (order, rows)
+    return plan, None
+
+
+use = np.ones(len(boxes), bool)
+plan, problem = assign(use)
+if problem:
+    # Something that is not an answer box got in: half of a box a stroke has split,
+    # a rectangle the child drew, a picture. It is unlike the column's real boxes,
+    # which are all the same printed size. Drop what is far from the column's usual
+    # width and try once more. Only a sheet that has already failed gets here, and
+    # the QR check below still has to pass.
+    for ci in (0, 1):
+        idx = np.where(col == ci)[0]
+        if len(idx) >= 3:
+            use[idx] = np.abs(widths[idx] / np.median(widths[idx]) - 1) <= 0.2
+    if not use.all():
+        plan2, _ = assign(use)
+        if plan2 is not None:
+            print(f"dropped {int((~use).sum())} box(es) unlike the others in their column")
+            plan, problem = plan2, None
+if problem:
+    sys.exit(problem)
 src, dst = [], []
-for ci in (0, 1):
-    idx = np.where(col == ci)[0]
-    if len(idx) < 2: continue
-    order = idx[np.argsort(-pu[idx])]                            # top to bottom
-    if len(order) == 5:
-        # A full column needs no anchor: five boxes top-to-bottom are rows 0-4.
-        # The QR formula assumes a uniform row pitch, which a steeply angled
-        # photo breaks - near rows are taller than far ones, so the median pitch
-        # mis-rounds the top row and two boxes collide. Seen on a real sheet.
-        rows = np.arange(5)
-    else:
-        rows = np.round((puq - pu[order]) / sp - (Y[0] - YQR) / SPN).astype(int)
-    if len(set(rows)) != len(rows) or rows.min() < 0 or rows.max() > 4:
-        sys.exit(f"column {ci}: rows {list(rows)} are not a sane 0-4 -> ask for retake")
+for ci, (order, rows) in plan.items():
     for i, r in zip(order, rows):
         q = spec["questions"][r * 2 + ci] if r * 2 + ci < 10 else None
         if q is None: continue
@@ -133,17 +170,40 @@ for ci in (0, 1):
         src += list(page); dst += [tl, tr, br, bl]
 Hm, inl = cv2.findHomography(np.float32(src), np.float32(dst), cv2.RANSAC, 10)
 print("alignment points:", len(src), "inliers:", int(inl.sum()))
+# Check the result against the QR. With boxes missing, rows are worked out from
+# the QR and the row pitch, and on a photo at an angle that can come out one row
+# off: every answer then lands under the wrong question, with no other error
+# (Test AT). Mapped back onto the page, the QR then sits a row away from where it
+# is printed. On 66 sheets cropped correctly it lands within 25 points of
+# (515, 76); one row is about 134.
+QR_PAGE, QR_TOLERANCE = np.array([515.3, 75.6]), 40
+if val:
+    at = cv2.perspectiveTransform(np.float32([[qc]]), np.linalg.inv(Hm))[0, 0]
+    off = float(np.linalg.norm(at - QR_PAGE))
+    print(f"QR lands {off:.0f} points from where it is printed")
+    if off > QR_TOLERANCE:
+        sys.exit("answer boxes do not line up with the QR: rows may be off by one -> ask for retake")
 S = 2.0
 warp = cv2.warpPerspective(img, Hm @ np.diag([1 / S, 1 / S, 1]), (int(PW * S), int(PH * S)), flags=cv2.WARP_INVERSE_MAP)
 cv2.imwrite(f"{out}/straightened.jpg", warp)
 def cut(region, pad=8):
+    """`pad` in straightened pixels: one number, or (top, right, bottom, left)."""
+    t, r, b, l = (pad,) * 4 if isinstance(pad, int) else pad
     x, y, w, h = region
     X, Y, Wd, Hd = (MX0 + x * MW) * S, (MY0 + y * MH) * S, w * MW * S, h * MH * S
-    return warp[max(0, int(Y) - pad):int(Y + Hd) + pad, max(0, int(X) - pad):int(X + Wd) + pad]
+    return warp[max(0, int(Y) - t):int(Y + Hd) + b, max(0, int(X) - l):int(X + Wd) + r]
+
+# Children write past the box: a denominator below it, a word off the right end,
+# an exponent above. A crop of the box alone cut those off, and the reader then
+# saw "3/1" for 3/100 or "24(2+3" for 24(2+3). A box is about 263 x 60 here;
+# there are about 36 pixels below it before the next question's frame, and 44 to
+# its right before the next column or the page edge. The "Answer" label is on
+# its left.
+ANSWER_PAD = (20, 40, 34, 8)                # top, right, bottom, left
 
 crops = []
 for q in spec["questions"]:
-    c = cut(q["regions"]["answer"])
+    c = cut(q["regions"]["answer"], ANSWER_PAD)
     cv2.imwrite(f"{out}/{q['id']}.png", c); crops.append(c)
     # The working is what the diagnosis step reads, so crop it in the same pass.
     cv2.imwrite(f"{out}/{q['id']}_working.png", cut(q["regions"]["working"], pad=4))
