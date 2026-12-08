@@ -26,6 +26,9 @@ NBSP = "\xa0"
 MAX_HEIGHT = 73                     # of a question's text, in points
 
 
+_KEYS = set()
+
+
 def template(standard, parts, name):
     """Register a template. `parts` are the first six characters of component ids."""
     def register(fn):
@@ -36,7 +39,8 @@ def template(standard, parts, name):
             assert len(hit) == 1, f"{standard} has no askable component {p}"
             ids += hit
         key = f"{standard}:{fn.__name__}"
-        assert key not in {t["key"] for t in TEMPLATES}, key
+        assert key not in _KEYS, key
+        _KEYS.add(key)
         TEMPLATES.append({"key": key, "standard": standard, "parts": ids, "name": name, "fn": fn})
         return fn
     return register

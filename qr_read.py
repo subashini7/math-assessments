@@ -24,16 +24,25 @@ import numpy as np
 
 
 def _candidates(bgr):
-    grey = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
-    clahe = cv2.cvtColor(cv2.createCLAHE(3.0, (8, 8)).apply(grey), cv2.COLOR_GRAY2BGR)
-    sharp = cv2.cvtColor(
-        cv2.addWeighted(grey, 1.8, cv2.GaussianBlur(grey, (0, 0), 3), -0.8, 0),
-        cv2.COLOR_GRAY2BGR)
+    # Each harder version is made only when the ones before it have failed. Making
+    # them all up front cost more than the decode itself on most photos, which read
+    # as they are - and on a phone's browser, everything costs several times more.
     yield "as-is", bgr
+    grey = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
+    made = {}
+
+    def version(label):
+        if label not in made:
+            made[label] = bgr if label == "plain" else cv2.cvtColor(
+                cv2.createCLAHE(3.0, (8, 8)).apply(grey) if label == "contrast" else
+                cv2.addWeighted(grey, 1.8, cv2.GaussianBlur(grey, (0, 0), 3), -0.8, 0),
+                cv2.COLOR_GRAY2BGR)
+        return made[label]
+
     for scale in (2, 3):
-        for label, src in (("plain", bgr), ("contrast", clahe), ("sharpened", sharp)):
+        for label in ("plain", "contrast", "sharpened"):
             yield (f"{label} x{scale}",
-                   cv2.resize(src, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC))
+                   cv2.resize(version(label), None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC))
     # Coloured marker over the code's white margin hides it from the detector (seen
     # on Test CC). The print is near-black in every channel and marker is not, so
     # take the brightest channel, close thin streaks, and keep only what is dark.

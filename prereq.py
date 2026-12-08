@@ -10,10 +10,22 @@ import json
 from pathlib import Path
 
 CACHE = Path(__file__).parent / "cache" / "prereqs.json"
+_read = {}
+
+
+def _json(path):
+    """The file's contents, parsed once and kept until the file changes. Every
+    template registering itself used to parse components.json again: 1,392 times,
+    most of the time it takes to make a sheet (9 seconds on an older phone). Callers
+    only read what comes back; it is shared, so do not change it."""
+    stamp = path.stat().st_mtime_ns
+    if _read.get(path, (None,))[0] != stamp:
+        _read[path] = (stamp, json.loads(path.read_text()))
+    return _read[path][1]
 
 
 def load_cache():
-    return json.loads(CACHE.read_text())
+    return _json(CACHE)
 
 
 def describe(code, cache=None):
@@ -53,7 +65,7 @@ COMPONENT_CACHE = Path(__file__).parent / "cache" / "components.json"
 
 def load_components():
     if COMPONENT_CACHE.exists():
-        return json.loads(COMPONENT_CACHE.read_text())
+        return _json(COMPONENT_CACHE)
     return {"by_standard": {}}
 
 
