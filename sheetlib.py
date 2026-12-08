@@ -782,7 +782,12 @@ def draw_figure(c, fig, fx, fy, fw, fh):
         cells, sides = tile_cells(fig), tile_sides(fig)
         nw, nh = max(x for x, _ in cells) + 1, max(y for _, y in cells) + 1
         grid = fig.get("grid", False)
-        mx, my, foot = (2, 2, 9 if fig.get("unit") else 0) if grid else (13, 10, 9 if fig.get("unit") else 0)
+        # A grid has no lengths to put the unit beside, so it goes underneath.
+        # Otherwise it goes with one length, "10 cm": on a line of its own under
+        # the shape it read as a stray word.
+        mx, my, foot = (2, 2, 9 if fig.get("unit") else 0) if grid else (13, 10, 0)
+        shown = [i for i in range(len(sides)) if not grid and i not in fig.get("hide", [])]
+        with_unit = next((i for i in shown if sides[i][4] == "below"), shown[0] if shown else None) if fig.get("unit") else None
         s = min((fw - 2 * mx) / nw, (fh - 2 * my - foot) / nh)
         ox, oy = fx + (fw - s * nw) / 2, fy + foot + (fh - foot - s * nh) / 2
         c.setFillColor(colors.HexColor("#E8EDF4"))
@@ -797,13 +802,15 @@ def draw_figure(c, fig, fx, fy, fw, fh):
             if grid or i in fig.get("hide", []):
                 continue
             px, py, text = ox + (xa + xb) / 2 * s, oy + (ya + yb) / 2 * s, str(xb - xa + yb - ya)
+            if i == with_unit:
+                text += f" {fig['unit']}"
             if side == "left": c.drawRightString(px - 2.5, py - 2.5, text)
             elif side == "right": c.drawString(px + 2.5, py - 2.5, text)
             else: c.drawCentredString(px, py + (2.5 if side == "above" else -8), text)
         if "split" in fig:
             c.setDash(2.5, 2); c.setLineWidth(1.2)
             c.line(ox + fig["split"] * s, oy, ox + fig["split"] * s, oy + nh * s); c.setDash()
-        if fig.get("unit"):
+        if grid and fig.get("unit"):
             c.setFont("Helvetica", 6.5); c.drawCentredString(fx + fw / 2, fy + 1, fig["unit"])
     elif kind in pictures.DRAW:
         pictures.DRAW[kind](c, fig, fx, fy, fw, fh)

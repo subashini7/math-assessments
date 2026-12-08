@@ -585,7 +585,7 @@ def _div(r, lo, hi):
         thing = r.choice(THINGS)
         return ask(f"{big(n)} {thing} are packed in boxes of {b}. How many full boxes is that?", q, f"{rem} are left over", wrong={q + 1: "Counted the box that is not full", rem: f"Gave the {thing} left over"})
     thing = r.choice(THINGS)
-    return ask(f"A shop has {big(n)} {thing} to share equally between {b} shelves. What is the smallest number more it needs so none are left over?", b - rem, f"{rem} are left over, and {b} – {rem} = {b - rem}", wrong={rem: "Gave how many are left over, not how many more are needed", q: "Gave the number on each shelf"})
+    return ask(f"A shop has {big(n)} {thing} to share equally between {b} shelves. What is the smallest number more it needs so none are left over?", b - rem, f"{rem} {'is' if rem == 1 else 'are'} left over, and {b} – {rem} = {b - rem}", wrong={rem: "Gave how many are left over, not how many more are needed", q: "Gave the number on each shelf"})
 
 
 @template("5.NBT.B.6", "e8d8c4", "Divide a three-digit number")
@@ -714,7 +714,7 @@ def msub(r):
         x, y = _unlike(r, most=30)
         if x > y and r.random() < .6:
             x, y = y, x
-    return ask(f"Work out {nb(f'{mixed(a + x)} – {mixed(b + y)}')}", mixed(a + x - b - y), f"Regroup: {a} is {a - 1} and 1 whole" if x < y else f"{a - b} and {frac(x - y)}",
+    return ask(f"Work out {nb(f'{mixed(a + x)} – {mixed(b + y)}')}", mixed(a + x - b - y), f"Regroup: {a} is {a - 1} and 1 whole" if x < y else f"Wholes: {a} – {b} = {a - b}. Fractions: {frac(x)} – {frac(y)} = {frac(x - y)}",
                wrong={**({mixed(a - b + y - x): "Took the smaller fraction from the larger instead of regrouping", mixed(a - b + 1 + x - y): "Regrouped but did not take 1 from the whole number"} if x < y else {}), mixed(a + b + x + y): "Added instead of subtracting"})
 
 

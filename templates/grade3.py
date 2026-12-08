@@ -434,7 +434,7 @@ def sub3(r):
 @template("3.NBT.A.3", "5067ef", "Multiply by a multiple of ten")
 def times_tens(r):
     a, b = r.randint(2, 9), r.randint(2, 9)
-    return ask(f"Work out {nb(f'{a} × {b}0')}", 10 * a * b, f"{a} × {b} tens = {a * b} tens", wrong={a * b: "Left off the zero", 100 * a * b: "One zero too many", a + 10 * b: "Added instead of multiplying"})
+    return ask(f"Work out {nb(f'{a} × {b}0')}", 10 * a * b, f"{a} × {qty(b, 'tens')} = {qty(a * b, 'tens')}", wrong={a * b: "Left off the zero", 100 * a * b: "One zero too many", a + 10 * b: "Added instead of multiplying"})
 
 
 # ---- Fractions

@@ -9,6 +9,7 @@ sheetlib.draw_figure calls these; sheets get them through `from sheetlib import 
 """
 import math
 import random
+import re
 from fractions import Fraction as F
 
 from reportlab.lib import colors
@@ -504,8 +505,25 @@ def _arrow(c, x0, y0, x1, y1, size=5):
     _path(c, [(x1, y1), _at(x1, y1, size, a + 155), _at(x1, y1, size, a - 155)], colors.black)
 
 
+def _unit_with_a_length(fig):
+    """A note that is only a unit ("cm") goes beside one length, "8 cm", the one
+    under the shape if there is one: on a line of its own under the shape it
+    read as a stray word. The figure as stored is not changed."""
+    if not re.fullmatch(r"mm|cm|m|km|in|ft|yd|mi", str(fig.get("note", ""))):
+        return fig
+    nums = [i for i, p in enumerate(fig["parts"])
+            if "text" in p and re.fullmatch(r"[0-9.,/ ]+", str(p.get("label", "")).strip())]
+    if not nums:
+        return fig
+    i = next((i for i in nums if fig["parts"][i].get("at") == -90), nums[0])
+    parts = [dict(p) for p in fig["parts"]]
+    parts[i]["label"] = f"{parts[i]['label']} {fig['note']}"
+    return {**{k: v for k, v in fig.items() if k != "note"}, "parts": parts}
+
+
 @picture("diagram")
 def _draw_diagram(c, fig, fx, fy, fw, fh):
+    fig = _unit_with_a_length(fig)
     parts, m = fig["parts"], fig.get("margin", 11)
     foot = 9 if fig.get("note") else 0
     xs, ys = [], []

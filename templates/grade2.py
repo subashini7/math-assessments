@@ -12,7 +12,7 @@ def _pick_shape(r, right, others, text):
     r.shuffle(shapes)
     letter = "ABCD"[shapes.index(right)]
     wrong = {a: f"Chose the {s}" for a, s in zip("ABCD", shapes) if s != right}
-    return ask(text, letter, f"{letter} has {CORNERS[right]} sides", wrong=wrong,
+    return ask(text, letter, f"{letter} has {CORNERS[right]} {'corners' if 'corners' in text else 'sides'}", wrong=wrong,
                figure={"kind": "flat", "items": [{"shape": s, "label": a, "turn": r.choice([0, 12, 345])} for s, a in zip(shapes, "ABCD")]})
 
 

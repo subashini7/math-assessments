@@ -748,7 +748,7 @@ def diff_whole(r):
     x, y = r.sample(KIDS, 2); b = r.choice([4, 6, 8, 12]); k = r.choice([2, 3]); t, u = r.choice([("rope", "feet"), ("ribbon", "inches")]); f = r.choice(["1/2", "1/4"]) if b % 4 == 0 else "1/2"; g = {"1/2": "1/4", "1/4": "1/2"}[f] if b % 4 == 0 and k == 3 else f; p, q = F(f) * b, F(g) * b * k
     if p >= q:
         return diff_whole(r)
-    return choose(r, f"{x} uses {f} of {an(b)}-{u.replace('feet', 'foot').replace('inches', 'inch')} {t}. {y} uses {g} of {an(b * k)}-{u.replace('feet', 'foot').replace('inches', 'inch')} {t}. Who uses more?", y, {x: "Compared the fractions, not the lengths" if f != g else "Chose the shorter one", "they use the same": "Compared the fractions without looking at the size of the whole"} , f"{p} {u} and {q} {u}")
+    return choose(r, f"{x} uses {f} of {an(b)}-{u.replace('feet', 'foot').replace('inches', 'inch')} {t}. {y} uses {g} of {an(b * k)}-{u.replace('feet', 'foot').replace('inches', 'inch')} {t}. Who uses more?", y, {x: "Compared the fractions, not the lengths" if f != g else "Chose the shorter one", "they use the same": "Compared the fractions without looking at the size of the whole"} , f"{qty(p, u)} and {qty(q, u)}")
 
 
 # ---- Adding and subtracting fractions
@@ -819,7 +819,7 @@ def mixed_eq(r):
 @template("4.NF.B.3.c", "35f78f 32a33b", "Add mixed numbers")
 def add_mixed(r):
     b = r.choice([3, 4, 5, 6, 8, 10, 12]); w, x = r.randint(1, 8), r.randint(1, 8); a, c = r.randint(1, b - 1), r.randint(1, b - 1); v = w + x + F(a + c, b)
-    return ask(f"Work out {nb(f'{w} {a}/{b} + {x} {c}/{b}')}", mixed(v), f"{w + x} and {a + c}/{b}", wrong={mixed(w + x + F(a + c, 2 * b)): "Added the bottom numbers too", mixed(F(w + x)): "Left out the fractions", **({mixed(v - 1): "Did not carry the extra whole"} if a + c >= b else {})})
+    return ask(f"Work out {nb(f'{w} {a}/{b} + {x} {c}/{b}')}", mixed(v), f"Wholes: {w} + {x} = {w + x}. Fractions: {a}/{b} + {c}/{b} = {a + c}/{b}", wrong={mixed(w + x + F(a + c, 2 * b)): "Added the bottom numbers too", mixed(F(w + x)): "Left out the fractions", **({mixed(v - 1): "Did not carry the extra whole"} if a + c >= b else {})})
 
 
 @template("4.NF.B.3.c", "80e84a d688c5", "Subtract mixed numbers")
@@ -1162,7 +1162,7 @@ def features(r):
     k = r.randrange(3)
     if k == 0:
         a, s = r.randint(1, 9), r.choice([3, 5, 7, 9]); n = r.choice([7, 9, 10, 11, 13]); L = [a + s * i for i in range(n)]; w = r.choice(["even", "odd"]); v = sum((x % 2 == 0) == (w == "even") for x in L)
-        return ask(f"A pattern starts {', '.join(map(str, L[:4]))} and adds {s} each time. How many of the first {n} numbers are {w}?", v, "They go odd, even, odd, even", wrong={n: "Thought they are all the same", 2: "Counted only the numbers shown", n - v: "Counted the others"})
+        return ask(f"A pattern starts {', '.join(map(str, L[:4]))} and adds {s} each time. How many of the first {n} numbers are {w}?", v, f"They go {'odd, even' if a % 2 else 'even, odd'}, {'odd, even' if a % 2 else 'even, odd'}, and so on: {v} of the first {n} are {w}", wrong={n: "Thought they are all the same", 2: "Counted only the numbers shown", n - v: "Counted the others"})
     if k == 1:
         a = r.randint(1, 9); n = r.choice([8, 10, 12, 15]); return ask(f"A pattern starts {a}, {a + 10}, {a + 20} and adds 10 each time. What is the ones digit of the {n}th number?", a, "Adding 10 does not change the ones digit", wrong={0: "Thought adding 10 makes the ones 0", a + 10 * (n - 1): "Gave the whole number"})
     a = r.choice([1, 2, 3, 4, 6, 7, 8, 9]); L = [a, a + 5, a + 10, a + 15]; n = r.choice([9, 11, 10, 12]); v = (a + 5 * (n - 1)) % 10

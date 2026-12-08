@@ -456,7 +456,7 @@ def slope_math(r):
 def start_math(r):
     if r.random() < .4:
         m, c, g, fig = _mc(r); return ask("What is y when x is 0?", s(c), "Where the line crosses the y-axis", wrong={s(-c / m): "Gave where it crosses the x-axis", s(m): "Gave the slope"}, figure=fig)
-    m, c, d, xs = _rate_table(r, False); return ask("The table is linear. What is y when x is 0?", s(c), f"Go back {xs[0]} steps of {s(m)}", wrong={s(m * xs[0] + c): "Gave the first y in the table", s(m * xs[0] + c - m * d): "Went back one row, not to x = 0", s(m): "Gave the slope"}, figure=_tab(m, c, xs, ("x", "y")))
+    m, c, d, xs = _rate_table(r, False); return ask("The table is linear. What is y when x is 0?", s(c), f"Go back {qty(xs[0], 'steps')} of {s(m)}", wrong={s(m * xs[0] + c): "Gave the first y in the table", s(m * xs[0] + c - m * d): "Went back one row, not to x = 0", s(m): "Gave the slope"}, figure=_tab(m, c, xs, ("x", "y")))
 
 
 @template("8.F.B.4", "c6f074", "Rate from a table in a story")
@@ -466,7 +466,7 @@ def slope_story(r):
 
 @template("8.F.B.4", "443d08", "Starting amount from a table in a story")
 def start_story(r):
-    m, c, d, xs = _rate_table(r, True); n = r.choice(STORY); return ask(f"The change is steady. How many {n[2]} at 0 {n[0]}?", c, f"Go back {xs[0]} steps of {m}", wrong={m * xs[0] + c: "Gave the first value in the table", m: "Gave the rate", m * xs[0] + c - m * d: "Went back one row, not to 0"}, figure=_tab(m, c, xs, n[:2]))
+    m, c, d, xs = _rate_table(r, True); n = r.choice(STORY); return ask(f"The change is steady. How many {n[2]} at 0 {n[0]}?", c, f"Go back {qty(xs[0], 'steps')} of {m}", wrong={m * xs[0] + c: "Gave the first value in the table", m: "Gave the rate", m * xs[0] + c - m * d: "Went back one row, not to 0"}, figure=_tab(m, c, xs, n[:2]))
 
 
 @template("8.F.B.4", "1944c5", "Slope from two points")

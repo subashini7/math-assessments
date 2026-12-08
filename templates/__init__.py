@@ -47,6 +47,14 @@ def nb(s):
     return str(s).replace(" ", NBSP)
 
 
+SINGULAR = {"feet": "foot", "inches": "inch", "tens": "ten", "hundreds": "hundred", "ones": "one"}
+
+
+def qty(n, word):
+    """"1 ten", "3 tens": a count with its noun, singular for 1."""
+    return f"{n} {SINGULAR.get(word, word[:-1] if word.endswith('s') else word) if n == 1 else word}"
+
+
 def ask(text, answer, work, accept=(), wrong=None, figure=None, unit=None, need_unit=False):
     """A question. `wrong` is {wrong answer: what went wrong}; one equal to the answer is
     dropped, since some numbers hide a mistake."""

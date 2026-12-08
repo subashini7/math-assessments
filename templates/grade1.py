@@ -245,7 +245,7 @@ def up10(r):
 def tens_from_zero(r):
     k = r.randint(4, 12)
     return ask(f"Count by 10s from 0. What is the {k}th number you say after 0?", 10 * k,
-               f"{k} tens is {10 * k}", wrong={k: "Counted by ones", 10 * (k - 1): "Counted the 0 as the first number"})
+               f"{qty(k, 'tens')} is {10 * k}", wrong={k: "Counted by ones", 10 * (k - 1): "Counted the 0 as the first number"})
 
 
 @template("1.NBT.A.1", "3c1df0", "Count back by tens")
@@ -259,7 +259,7 @@ def how_many_blocks(r):
     if h:
         t = r.choice([0, 1])
     n = 100 * h + 10 * t + o
-    return ask("How many small blocks are there?", n, f"{h} hundreds, {t} tens, {o} ones" if h else f"{t} tens and {o} ones",
+    return ask("How many small blocks are there?", n, f"{qty(h, 'hundreds')}, {qty(t, 'tens')}, {qty(o, 'ones')}" if h else f"{qty(t, 'tens')} and {qty(o, 'ones')}",
                wrong={h + t + o: "Counted each stick as one", int(f"{o}{t}"): "Swapped the tens and ones"},
                figure={"kind": "blocks", "hundreds": h, "tens": t, "ones": o})
 
@@ -304,8 +304,8 @@ def teens(r):
 def tens_in(r):
     n = r.randint(2, 9)
     if r.random() < .5:
-        return ask(f"How many tens are in {n}0?", n, f"{n}0 is {n} tens and 0 ones", wrong={10 * n: "Gave the whole number", 0: "Gave the ones"})
-    return ask(f"What number is {n} tens and 0 ones?", 10 * n, f"{n} tens is {n}0", wrong={n: "Gave the number of tens"})
+        return ask(f"How many tens are in {n}0?", n, f"{n}0 is {qty(n, 'tens')} and 0 ones", wrong={10 * n: "Gave the whole number", 0: "Gave the ones"})
+    return ask(f"What number is {n} tens and 0 ones?", 10 * n, f"{qty(n, 'tens')} is {n}0", wrong={n: "Gave the number of tens"})
 
 
 @template("1.NBT.B.3", "b2b488 53a266", "Compare two-digit numbers with >, < or =")
@@ -326,7 +326,7 @@ def more_less(r):
 @template("1.NBT.C.4", "2e678c 125bff", "Add a multiple of ten")
 def add_tens(r):
     a = r.randint(11, 69); b = 10 * r.randint(1, (99 - a) // 10)
-    return ask(f"Work out {nb(f'{a} + {b}')}", a + b, f"Add the tens: {a // 10} + {b // 10} = {a // 10 + b // 10} tens",
+    return ask(f"Work out {nb(f'{a} + {b}')}", a + b, f"Add the tens: {a // 10} + {b // 10} = {qty(a // 10 + b // 10, 'tens')}",
                wrong={a + b // 10: "Added the tens as ones", abs(a - b): "Subtracted instead of adding"})
 
 
@@ -361,7 +361,7 @@ def ten_less(r):
 @template("1.NBT.C.6", "7312da 0a9701", "Subtract tens from tens")
 def sub_tens(r):
     a, b = sorted(r.sample(range(1, 10), 2), reverse=True)
-    return ask(f"Work out {nb(f'{a}0 – {b}0')}", 10 * (a - b), f"{a} tens – {b} tens = {a - b} tens",
+    return ask(f"Work out {nb(f'{a}0 – {b}0')}", 10 * (a - b), f"{qty(a, 'tens')} – {qty(b, 'tens')} = {qty(a - b, 'tens')}",
                wrong={a - b: "Left off the zero", 10 * (a + b): "Added instead of subtracting"})
 
 

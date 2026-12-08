@@ -52,7 +52,7 @@ def add_expr(r):
     v = r.choice(LETTERS); a, c = signed(r, 2, 9), signed(r, 2, 9); p, q = signed(r, 2, 12), signed(r, 2, 12)
     while a + c in (0,) or p + q == 0:
         c, q = signed(r, 2, 9), signed(r, 2, 12)
-    return ask(f"Simplify {nb(f'({lin(a, v, p)}) + ({lin(c, v, q)})')}", lin(a + c, v, p + q), f"{v}: {a} + {b(c)}. Numbers: {p} + {b(q)}", wrong={lin(a + c, v, p - q): "Wrong sign on the numbers", lin(a - c, v, p + q): f"Wrong sign on the {v} terms", lin(a + c + p + q, v, 0): "Joined terms that are not alike"})
+    return ask(f"Simplify {nb(f'({lin(a, v, p)}) + ({lin(c, v, q)})')}", lin(a + c, v, p + q), f"{v}: {s(a)} + {b(c)}. Numbers: {s(p)} + {b(q)}", wrong={lin(a + c, v, p - q): "Wrong sign on the numbers", lin(a - c, v, p + q): f"Wrong sign on the {v} terms", lin(a + c + p + q, v, 0): "Joined terms that are not alike"})
 
 
 @template("7.EE.A.1", "c2fa88", "Subtract expressions")
@@ -60,7 +60,7 @@ def sub_expr(r):
     v = r.choice(LETTERS); a, c = r.randint(2, 9), signed(r, 2, 9); p, q = signed(r, 2, 12), signed(r, 2, 12)
     while a == c or p == q:
         c, q = signed(r, 2, 9), signed(r, 2, 12)
-    return ask(f"Simplify {nb(f'({lin(a, v, p)}) – ({lin(c, v, q)})')}", lin(a - c, v, p - q), f"{v}: {a} – {b(c)}. Numbers: {p} – {b(q)}", wrong={lin(a - c, v, p + q): "Took away the first term but not the second", lin(a + c, v, p + q): "Added instead of subtracting"})
+    return ask(f"Simplify {nb(f'({lin(a, v, p)}) – ({lin(c, v, q)})')}", lin(a - c, v, p - q), f"{v}: {s(a)} – {b(c)}. Numbers: {s(p)} – {b(q)}", wrong={lin(a - c, v, p + q): "Took away the first term but not the second", lin(a + c, v, p + q): "Added instead of subtracting"})
 
 
 @template("7.EE.A.1", "4ef42a", "Expand an expression")
@@ -635,7 +635,7 @@ def _sum_wrong(x, y, f):
 def add_rat(r):
     if r.random() < .6:
         m = r.choice([3, 4, 5, 7, 8]); a = r.randint(1, m - 1); z = F(signed(r, 1, 9), 2); x, y = F(a, m), F(m - a, m); e = r.choice([1, -1]); z = -abs(z) if e > 0 else z; parts = [e * x, z, e * y]
-        return ask(f"Work out {nb(' + '.join([s(parts[0])] + [b(p) for p in parts[1:]]))}", s(sum(parts)), f"{s(e * x)} and {s(e * y)} make {e}", wrong={s(-sum(parts)): "Wrong sign", s(z - e): "Added the whole the wrong way", s(abs(z) + 1): "Added without using the signs", s(z): "Left out the fractions that make a whole"})
+        return ask(f"Work out {nb(' + '.join([s(parts[0])] + [b(p) for p in parts[1:]]))}", s(sum(parts)), f"{s(e * x)} and {s(e * y)} make {s(e)}", wrong={s(-sum(parts)): "Wrong sign", s(z - e): "Added the whole the wrong way", s(abs(z) + 1): "Added without using the signs", s(z): "Left out the fractions that make a whole"})
     x, y, f = _same_kind(r)
     return ask(f"Work out {nb(f'{f(x)} + {_br(f, y)}')}", f(x + y), "", accept=[s(x + y)], wrong=_sum_wrong(x, y, f))
 
@@ -669,7 +669,7 @@ def mul_sign(r):
     if r.random() < .25:
         k = r.randint(3, 8); e = r.choice([2, 3, 4]) if k < 5 else 2
         return ask(f"Work out {nb(f'(–{k})<super>{e}</super>')}", s((-k) ** e), f"{e} negatives", wrong={s(-((-k) ** e)): "Wrong sign", s(-k * e): "Multiplied by the exponent"})
-    return ask(f"Work out {nb(' × '.join([s(n[0])] + [b(x) for x in n[1:]]))}", s(v), f"{sum(x < 0 for x in n)} negative", wrong={s(-v): "Wrong sign", s(sum(n)): "Added instead of multiplying"})
+    return ask(f"Work out {nb(' × '.join([s(n[0])] + [b(x) for x in n[1:]]))}", s(v), f"{qty(sum(x < 0 for x in n), 'negative numbers')}, so the answer is {'negative' if sum(x < 0 for x in n) % 2 else 'positive'}", wrong={s(-v): "Wrong sign", s(sum(n)): "Added instead of multiplying"})
 
 
 @template("7.NS.A.2.b", "9dd248", "Signs when dividing")
@@ -1007,7 +1007,7 @@ def overlap(r):
 @template("7.SP.B.3", "a6f3f9", "Which data are more spread out")
 def spread_out(r):
     m = r.randint(20, 40); ds = r.sample(range(1, 9), 3); sets = [f"{m - d}, {m}, {m + d}" for d in ds]; most = r.random() < .5; i = ds.index(max(ds) if most else min(ds)); j = ds.index(min(ds) if most else max(ds))
-    return ask(f"Which data have the {'greatest' if most else 'least'} mean absolute deviation? {listed(sets)}", "ABC"[i], f"Distances from {m}: " + ", ".join(map(str, ds)), wrong={"ABC"[j]: "Chose the opposite", **{"ABC"[k]: "Did not compare the distances from the mean" for k in range(3) if k not in (i, j)}})
+    return ask(f"Which data have the {'greatest' if most else 'least'} mean absolute deviation? {listed(sets)}", "ABC"[i], f"Each mean is {m}. Mean of the distances from it: " + ", ".join(f"{'ABC'[k]} ({d} + 0 + {d}) ÷ 3 = {mixed(F(2 * d, 3))}" for k, d in enumerate(ds)), wrong={"ABC"[j]: "Chose the opposite", **{"ABC"[k]: "Did not compare the distances from the mean" for k in range(3) if k not in (i, j)}})
 
 
 @template("7.SP.B.4", "60a652", "Compare two groups")
@@ -1143,4 +1143,4 @@ def simulate(r):
     while not 1 <= v <= 8:
         trials = [[r.randint(0, 9) for _ in range(2)] for _ in range(10)]; v = sum(map(hit, trials))
     L = ", ".join(f"{a}{c}" for a, c in trials); one = sum(any(x < p * 2 for x in t) for t in trials)
-    return ask(f"In a list of random digits, 0 to {2 * p - 1} mean a goal. Each pair is two kicks: {L}. Use the 10 pairs to estimate the chance of two goals in two kicks.", frac(F(v, 10)), f"{v} of the 10 pairs have two goals", accept=[f"{v}/10", d_(F(v, 10)), f"{10 * v}%"], wrong={frac(F(one, 10)): "Counted pairs with at least one goal", frac(F(sum(x < 2 * p for t in trials for x in t), 20)): "Counted single kicks, not pairs", frac(F(10 - v, 10)): "Counted the pairs that miss"})
+    return ask(f"In a list of random digits, 0 to {2 * p - 1} mean a goal. Each pair is two kicks: {L}. Use the 10 pairs to estimate the chance of two goals in two kicks.", frac(F(v, 10)), f"{v} of the 10 pairs {'has' if v == 1 else 'have'} two goals", accept=[f"{v}/10", d_(F(v, 10)), f"{10 * v}%"], wrong={frac(F(one, 10)): "Counted pairs with at least one goal", frac(F(sum(x < 2 * p for t in trials for x in t), 20)): "Counted single kicks, not pairs", frac(F(10 - v, 10)): "Counted the pairs that miss"})
