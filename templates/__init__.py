@@ -82,7 +82,7 @@ def forms(*equations):
 
 def column(q):
     """How wide the question's text can be, beside its picture if it has one."""
-    bw = (lib.W - 2 * lib.M - 10) / 2
+    bw = (lib.W - 2 * lib.SIDE - 10) / 2
     return bw - 44 - (lib.FIG_W + 6 if q["figure"] else 0)
 
 

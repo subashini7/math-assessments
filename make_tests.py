@@ -48,9 +48,10 @@ plan, refused, stale = [], [], []
 for code, qs in TESTS:
     if code in legacy:
         continue                                   # printed under the old &v= scheme
-    spec = build_spec(code, qs, WHO.printed_name)
     path = OUT / f"Math_Practice_Test_{code}.json"
     saved = json.loads(path.read_text()) if path.exists() else {}
+    # An existing sheet keeps the layout it was printed with.
+    spec = build_spec(code, qs, WHO.printed_name, saved.get("side", M) if saved else SIDE)
     old = saved.get("fingerprint")
     if old and old != spec["fingerprint"]:
         refused.append(f"  Test {code}: page 1 would change ({old} -> {spec['fingerprint']}). "

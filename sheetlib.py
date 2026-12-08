@@ -812,6 +812,17 @@ def draw_figure(c, fig, fx, fy, fw, fh):
     c.restoreState()
 
 
+# The question grid's side margin, narrower than the page margin M. Children's
+# answers run off the right end of the box more than any other way, so the 30pt
+# this frees goes to wider cells and so wider answer boxes (131 -> 139pt). The
+# box is not made taller: the working space above it is already one line or less
+# on a quarter of questions, and the crop's margin recovers writing below the box.
+# The title lines up with the grid. The QR stays on M, so it lands where
+# align_and_crop checks for it. A sheet records the side it was made with
+# ("side" in its spec; absent means M), because make_tests rebuilds every sheet
+# and an old one must keep the boxes that are on its paper.
+SIDE = 25
+
 def questions_page(c, code, qs, spec):
     # The four corner markers are no longer printed. Registration is done on the
     # ten answer boxes (align_and_crop.py), which survives a cut-off edge; the
@@ -819,6 +830,7 @@ def questions_page(c, code, qs, spec):
     # unreadable on a casually framed photo anyway. The marker RECTANGLE stays as
     # the coordinate frame the spec's regions are normalised to - that is a
     # convention, not something that has to be drawn.
+    side = spec.get("side", M)          # sheets made before side was added used M
     payload = spec["qr_payload"]
     # 62pt put the code at 10% of page width, which in a photo taken at any
     # angle or distance drops below the ~3px-per-module the detector needs: one
@@ -829,28 +841,28 @@ def questions_page(c, code, qs, spec):
     qr_code(c, payload, W - M - qsize + 4, H - M - qsize + 8, qsize)
     c.setFillColor(NAVY)
     c.setFont("Helvetica-Bold", 20)
-    c.drawString(M, H - M - 14, f"Math Practice Test {code}")
+    c.drawString(side, H - M - 14, f"Math Practice Test {code}")
     c.setFillColor(GREY)
     c.setFont("Helvetica", 12)
     if spec.get("student"):
-        c.drawString(M, H - M - 36, spec["student"])
+        c.drawString(side, H - M - 36, spec["student"])
     # The rule stops short of the QR instead of running under it: a line across
     # the code is exactly the kind of interference that stops it decoding, and a
     # failed decode drops the sheet onto the less reliable whole-page path.
     c.setStrokeColor(NAVY); c.setLineWidth(1.2)
-    c.line(M, H - M - 74, W - M - qsize - 12, H - M - 74)
+    c.line(side, H - M - 74, W - M - qsize - 12, H - M - 74)
 
     # The grid has to start below the QR, not beside it: at 90pt the code
     # reaches down to H - M - 82, and the old top of H - M - 68 ran the first
     # right-hand box underneath it.
     top, bottom = H - M - 86, M + 14
     rows, cols, gap = 5, 2, 10
-    bw = (W - 2 * M - gap) / cols
+    bw = (W - 2 * side - gap) / cols
     bh = (top - bottom - gap * (rows - 1)) / rows
     ans_w, ans_h = bw * 0.52, 30
     for i, q in enumerate(qs):
         r, col = divmod(i, cols)
-        x = M + col * (bw + gap)
+        x = side + col * (bw + gap)
         y = top - r * (bh + gap) - bh
         c.setStrokeColor(LINE); c.setLineWidth(0.8)
         c.roundRect(x, y, bw, bh, 6, stroke=1, fill=0)
@@ -912,7 +924,7 @@ def answers_page(c, code, qs, spec):
     c.setFillColor(GREY); c.setFont("Helvetica", 8.5)
     c.drawRightString(W - M, M - 2, f"Test {code} · {spec['fingerprint']}  ·  Answer key")
 
-def build_spec(code, qs, student=None):
+def build_spec(code, qs, student=None, side=SIDE):
     spec = {
         "test_id": code, "fingerprint": None, "qr_payload": None,
         "title": f"Math Practice Test {code}", "page_size": "A4",
@@ -924,6 +936,7 @@ def build_spec(code, qs, student=None):
         "regions_note": "Regions are [x, y, width, height] as fractions of the rectangle between the centres of the four corner markers, origin top-left. Warp the photo so the markers map to that rectangle, then crop. The working region is everything below the question text, so it also contains the answer box.",
         "questions": [],
         **({"student": student} if student else {}),
+        **({"side": side} if side != M else {}),
     }
     for i, q in enumerate(qs):
         name, std, lcs = SK[q["skill"]]
