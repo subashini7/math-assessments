@@ -30,11 +30,14 @@ class CannotCrop(Exception):
     what to do ("-> ask for retake")."""
 
 
-def find_boxes(img):
+def find_boxes(img, close=0):
     """Answer box candidates: thick-bordered rectangles 2.2 to 7 times as wide as
-    tall, one per box, in the dominant size group."""
+    tall, one per box, in the dominant size group. `close` > 0 first bridges gaps
+    in the borders up to that many pixels wide."""
     g = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
     th = cv2.adaptiveThreshold(g, 255, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_BINARY_INV, 31, 15)
+    if close:
+        th = cv2.morphologyEx(th, cv2.MORPH_CLOSE, np.ones((close, close), np.uint8))
     cnts, _ = cv2.findContours(th, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
     area_img = g.size
     cand = []
@@ -63,7 +66,33 @@ def _long_edge_angle(b):
     return np.arctan2(e[1], e[0])
 
 
+# A box border is a printed line about 3 pixels wide at 2000 px. In a soft photo
+# (a phone's live camera frame, shrunk) it can fade for a pixel or two, and a box
+# with a gap is not a closed rectangle: a sheet a newer phone photographed showed 4
+# of its 10 boxes. Closing the gaps found 9 or 10. Tried only after the photo has
+# failed as it is, so a photo that crops is never changed by it.
+CLOSE_GAPS = (3, 5)
+
+
 def crop(img, spec, qr_centre, decoded=True, log=lambda *a: None):
+    """Straighten `img` (BGR) onto the page of `spec`, and cut out every question's
+    answer and working region. See _crop. If the boxes as found cannot be used, they
+    are found again with small gaps in their borders closed, and tried once more
+    with every check."""
+    try:
+        return _crop(img, spec, qr_centre, decoded, log, find_boxes(img))
+    except CannotCrop as first:
+        for k in CLOSE_GAPS:
+            boxes = find_boxes(img, close=k)
+            log(f"{first}; looking again with gaps of up to {k} pixels in the box borders closed")
+            try:
+                return _crop(img, spec, qr_centre, decoded, log, boxes)
+            except CannotCrop:
+                continue
+        raise first
+
+
+def _crop(img, spec, qr_centre, decoded, log, boxes):
     """Straighten `img` (BGR) onto the page of `spec`, and cut out every question's
     answer and working region.
 
@@ -76,7 +105,8 @@ def crop(img, spec, qr_centre, decoded=True, log=lambda *a: None):
     "sheet": all ten answers in one image}. Raises CannotCrop.
     """
     qc = np.asarray(qr_centre, dtype=np.float32)
-    boxes = find_boxes(img)
+    if not boxes:
+        raise CannotCrop("no answer boxes found -> ask for retake")
     C = np.array([b.mean(0) for b in boxes])
 
     # Axes from the boxes themselves. Every answer box is a wide rectangle printed
@@ -155,7 +185,7 @@ def crop(img, spec, qr_centre, decoded=True, log=lambda *a: None):
             else:
                 rows = np.round((puq - pu[order]) / sp - (Y[0] - YQR) / SPN).astype(int)
             if len(set(rows)) != len(rows) or rows.min() < 0 or rows.max() > 4:
-                return None, f"column {ci}: rows {list(rows)} are not a sane 0-4 -> ask for retake"
+                return None, f"column {ci}: rows {[int(r) for r in rows]} are not a sane 0-4 -> ask for retake"
             plan[ci] = (order, rows)
         return plan, None
 
