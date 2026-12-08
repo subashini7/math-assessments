@@ -16,6 +16,9 @@ What it cannot fix, both seen on real sheets: a code the child has written over
 (the margin beside it invites scratch working), and one too far out of focus to
 resolve its modules.
 """
+import re
+from pathlib import Path
+
 import cv2
 import numpy as np
 
@@ -40,8 +43,19 @@ def _candidates(bgr):
                cv2.cvtColor(((ink > cut) * 255).astype(np.uint8), cv2.COLOR_GRAY2BGR))
 
 
-def decode(bgr, verbose=True):
-    """(payload, points) in the ORIGINAL image's coordinates, or (None, None)."""
+# The camera page (math-sheet-camera) saves a photo only after reading its QR, and
+# names it after the payload: Test_BI_h0cbd864d_20261110-175830.jpg is
+# mpt:test=BI&h=0cbd864d.
+CAMERA_NAME = re.compile(r"Test_([A-Za-z]+)_h([0-9a-f]{8})_")
+
+
+def decode(bgr, verbose=True, name=None):
+    """(payload, points) in the ORIGINAL image's coordinates, or (None, None).
+
+    `name` is the photo's file name. If no candidate decodes but OpenCV can still
+    find the code, and the name is one the camera page wrote, the payload is taken
+    from the name and the position from the photo. OpenCV located but would not
+    decode the clear, sharp QR on Test BI that the camera page had just read."""
     det = cv2.QRCodeDetector()
     for label, img in _candidates(bgr):
         try:
@@ -53,8 +67,20 @@ def decode(bgr, verbose=True):
             if verbose and label != "as-is":
                 print(f"    QR needed {label} to decode", flush=True)
             return val, pts.reshape(-1, 2).astype(np.float32) / scale
+    m = CAMERA_NAME.match(Path(name).name) if name else None
+    if m:
+        for label, img in _candidates(bgr):
+            try:
+                found, pts = det.detect(img)
+            except cv2.error:
+                continue
+            if found and pts is not None:
+                scale = img.shape[1] / float(bgr.shape[1])
+                if verbose:
+                    print("    QR found but not decoded; using the payload in the file name", flush=True)
+                return f"mpt:test={m[1]}&h={m[2]}", pts.reshape(-1, 2).astype(np.float32) / scale
     return None, None
 
 
-def payload(bgr, verbose=True):
-    return decode(bgr, verbose)[0]
+def payload(bgr, verbose=True, name=None):
+    return decode(bgr, verbose, name)[0]

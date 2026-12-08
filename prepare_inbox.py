@@ -64,13 +64,14 @@ def find_orientation(path, out, base=None):
     order = ([base] if base else []) + [d for d in DIHEDRAL if d != base]
     for t in order:
         im = orient(path, t)
-        qr = read_qr(im)          # must be read per orientation: a mirrored QR
-        if not qr:                # often will not decode at all
+        qr = read_qr(im, path.name)   # must be read per orientation: a mirrored QR
+        if not qr:                    # often will not decode at all
             continue
         probe = out / "_probe.jpg"
         im.save(probe, "JPEG", quality=92)
         r = subprocess.run([sys.executable, "align_and_crop.py", str(probe), str(out),
-                            record_spec_dir(qr)], capture_output=True, text=True, cwd=HERE)
+                            record_spec_dir(qr), "--source", path.name],
+                           capture_output=True, text=True, cwd=HERE)
         probe.unlink(missing_ok=True)
         if r.returncode == 0:
             return t, qr
@@ -94,11 +95,12 @@ def record_spec_dir(qr):
     return str(spec.parent) if spec else str(HERE)
 
 
-def read_qr(im):
-    """Payload of the sheet's QR, or None. See qr_read for why it tries hard."""
+def read_qr(im, name=None):
+    """Payload of the sheet's QR, or None. See qr_read for why it tries hard, and
+    for when the photo's file `name` stands in for a code that will not decode."""
     try:
         import cv2, numpy as np, qr_read
-        return qr_read.payload(cv2.cvtColor(np.array(im), cv2.COLOR_RGB2BGR))
+        return qr_read.payload(cv2.cvtColor(np.array(im), cv2.COLOR_RGB2BGR), name=name)
     except Exception:
         return None
 
@@ -179,7 +181,7 @@ def main():
                       f"{' (override said ' + repr(t) + ')' if t else ''}", flush=True)
             t, im = found, orient(path, found)
         else:
-            qr = read_qr(im)
+            qr = read_qr(im, path.name)
         (out / "meta.json").write_text(json.dumps(
             {"source": path.name, "sha1": digest, "qr": qr, "transform": t,
              "size": list(im.size)}, indent=2))
@@ -191,7 +193,7 @@ def main():
             im.save(out / "upright.jpg", "JPEG", quality=92)
             specdir = record_spec_dir(qr)
             r = subprocess.run([sys.executable, "align_and_crop.py",
-                                str(out / "upright.jpg"), str(out), specdir],
+                                str(out / "upright.jpg"), str(out), specdir, "--source", path.name],
                                capture_output=True, text=True, cwd=HERE)
             if r.returncode == 0:
                 print(f"    cropped by align_and_crop.py (no model involved)")
