@@ -208,7 +208,7 @@ def _crop(img, spec, qr_centre, decoded, log, boxes):
                 plan, problem = plan2, None
     if problem:
         raise CannotCrop(problem)
-    src, dst = [], []
+    src, dst, used_rows = [], [], []
     for ci, (order, rows) in plan.items():
         for i, r in zip(order, rows):
             q = spec["questions"][r * 2 + ci] if r * 2 + ci < 10 else None
@@ -221,6 +221,7 @@ def _crop(img, spec, qr_centre, decoded, log, boxes):
             u, r_ = d @ up, d @ right
             tl = b[np.argmax(u - r_)]; tr = b[np.argmax(u + r_)]; br = b[np.argmax(-u + r_)]; bl = b[np.argmax(-u - r_)]
             src += list(page); dst += [tl, tr, br, bl]
+            used_rows.append(int(r))
     Hm, inl = cv2.findHomography(np.float32(src), np.float32(dst), cv2.RANSAC, 10)
     log("alignment points:", len(src), "inliers:", int(inl.sum()))
     # Check the result against the QR. With boxes missing, rows are worked out from
@@ -234,6 +235,20 @@ def _crop(img, spec, qr_centre, decoded, log, boxes):
         log(f"QR lands {off:.0f} points from where it is printed")
         if off > QR_TOLERANCE:
             raise CannotCrop("answer boxes do not line up with the QR: rows may be off by one -> ask for retake")
+    quality = measure(Hm, inl, src, dst, used_rows, spec, img.shape)
+    log("fit: " + ", ".join(f"{k} {v}" for k, v in quality.items()))
+    # The QR check above only shows the top of the page lines up. A photo can pass it
+    # and still be straightened wrongly lower down: on a phone, one sheet's last four
+    # answers drifted into the next question's space, and a blurred, angled photo
+    # gave crops of the wrong boxes and of the table under the sheet. On the 84 photos
+    # that crop correctly, at least 4 boxes always land within 12 points of where they
+    # are printed, reaching row 1 or higher and row 3 or lower, and no answer falls
+    # outside the photo.
+    if quality["outside_pt"] > 2:
+        raise CannotCrop("part of the sheet is outside the photo -> ask for retake")
+    fits = quality["rows_fit"]
+    if quality["boxes_fit"] < 4 or not fits or fits[0] > 1 or fits[1] < 3:
+        raise CannotCrop("too few answer boxes line up from the top of the page to the bottom -> ask for retake")
     warp = cv2.warpPerspective(img, Hm @ np.diag([1 / S, 1 / S, 1]), (int(PW * S), int(PH * S)),
                                flags=cv2.WARP_INVERSE_MAP)
 
@@ -247,8 +262,37 @@ def _crop(img, spec, qr_centre, decoded, log, boxes):
     answers = {q["id"]: cut(q["regions"]["answer"], ANSWER_PAD) for q in spec["questions"]}
     # The working is what the diagnosis step reads, so crop it in the same pass.
     working = {q["id"]: cut(q["regions"]["working"], pad=4) for q in spec["questions"]}
-    return {"straightened": warp, "answers": answers, "working": working,
+    return {"straightened": warp, "answers": answers, "working": working, "quality": quality,
             "sheet": answer_sheet(spec, answers)}
+
+
+BOX_FITS_PT = 12          # a box this close to where it is printed fits
+
+
+def measure(Hm, inl, src, dst, used_rows, spec, shape):
+    """How well the straightening fits: the share of alignment points that agree,
+    how far the worst box used lands from where it is printed (points, on the
+    page), the rows the boxes used cover, and how far any answer region falls
+    outside the photo (points; 0 = all inside)."""
+    src = np.float32(src).reshape(-1, 4, 2)
+    back = cv2.perspectiveTransform(np.float32(dst).reshape(-1, 1, 2), np.linalg.inv(Hm)).reshape(-1, 4, 2)
+    err = np.max(np.linalg.norm(back - src, axis=2), axis=1) if len(src) else np.zeros(0)
+    worst = float(err.max()) if len(err) else 0.0
+    # Boxes that land where they are printed: how many, and which rows they cover
+    fit = [r for r, e in zip(used_rows, err) if e <= BOX_FITS_PT]
+    h, w = shape[:2]
+    out = 0.0
+    for q in spec["questions"]:
+        x, y, bw, bh = q["regions"]["answer"]
+        corners = (np.float32([[x, y], [x + bw, y], [x + bw, y + bh], [x, y + bh]]) * [MW, MH] + [MX0, MY0])
+        px = cv2.perspectiveTransform(corners.reshape(-1, 1, 2), Hm).reshape(-1, 2)
+        over = np.maximum(np.maximum(-px[:, 0], px[:, 0] - w), np.maximum(-px[:, 1], px[:, 1] - h))
+        # back to points: pixels per point near that corner, from the box's own size
+        ppt = np.linalg.norm(px[1] - px[0]) / (bw * MW)
+        out = max(out, float(over.max()) / max(ppt, 1e-6))
+    return {"agree": round(float(inl.sum()) / max(1, len(inl)), 2), "worst_box_pt": round(worst, 1),
+            "boxes_fit": len(fit), "rows_fit": [min(fit), max(fit)] if fit else [],
+            "outside_pt": round(max(out, 0.0), 1)}
 
 
 def answer_sheet(spec, answers):
