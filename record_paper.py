@@ -120,14 +120,7 @@ def main():
         wrong = {q["id"] for q in paper["questions"] if q["right"] is False}
         if not set(causes) <= wrong:
             sys.exit(f"--cause is for wrong answers; not {', '.join(sorted(set(causes) - wrong))}")
-        for q in paper["questions"]:
-            if causes.get(q["id"]):
-                q["cause"] = causes[q["id"]]
-            elif q["id"] in causes:
-                q.pop("cause", None)
-            if q["id"] in given:
-                q["diagnosis"] = given[q["id"]]
-                q["diagnosis_source"] = "read from the working crop"
+        paper = marker.attach(paper, given, causes)
         dest.write_text(json.dumps(paper, indent=2, ensure_ascii=False))
         print(f"attached {len(given)} diagnosis(es), {len(causes)} cause(s) -> {dest}")
         write_card(dest)
@@ -135,68 +128,14 @@ def main():
 
     raw = args.readings or sys.stdin.read()
     readings = json.loads(raw)
-    ids = [q["id"] for q in spec["questions"]]
-    missing = [i for i in ids if i not in readings]
+    missing = [q["id"] for q in spec["questions"] if q["id"] not in readings]
     if missing:
         print(f"warning: no reading given for {', '.join(missing)} (recorded as blank)")
-    readings = {i: (readings.get(i) or "") for i in ids}
-
-    rows = {r["id"]: r for r in marker.mark(spec, readings)}
-    given_diag = json.loads(args.diagnose) if args.diagnose else {}
-    # Re-recording the same readings must not throw away diagnoses that were
-    # read off the working crops; they cost a person's attention. Carried over
-    # only where the reading is unchanged, since a new reading may mean a
-    # different mistake.
-    kept = {q["id"]: q.get("diagnosis") for q in paper.get("questions", [])
-            if q.get("diagnosis") and q.get("diagnosis_source") != "spec"
-            and str(q.get("reading")) == str(readings.get(q["id"]))}
-
-    kept_cause = {q["id"]: q["cause"] for q in paper.get("questions", [])
-                  if q.get("cause") and str(q.get("reading")) == str(readings.get(q["id"]))}
-
-    questions = []
-    for q in spec["questions"]:
-        r = rows[q["id"]]
-        unsure = q["id"] in args.unsure
-        diag = None
-        if not r["right"]:
-            if r["diagnosis"] and r["diagnosis"] != marker.NEEDS_MODEL:
-                diag = r["diagnosis"]            # the spec already knew this mistake
-            else:
-                diag = given_diag.get(q["id"]) or kept.get(q["id"])
-        cause = None if r["right"] else causes.get(q["id"], kept_cause.get(q["id"]))
-        questions.append({
-            "id": q["id"], "number": q["number"], "text": q["text"],
-            "standard": q["standard"], "skill": q["skill"],
-            "learning_component_ids": q["learning_component_ids"],
-            **{k: q[k] for k in ("template", "reason", "why") if q.get(k)},
-            "reading": r["reading"], "expected": q["answer"],
-            "right": None if unsure else r["right"],
-            "diagnosis": diag,
-            "diagnosis_source": ("spec" if diag and diag == r["diagnosis"]
-                                 else ("read from the working crop" if diag else None)),
-            **({"cause": cause} if cause else {}),
-            # A reader transcribed this from a crop, so it is confirmed unless
-            # the handwriting was called out as ambiguous.
-            "needs_review": unsure,
-            "confirmed": not unsure,
-        })
-
-    # When the paper was done, so the planner can space out review. The camera
-    # app stamps it into the file name (Test_K_h…_20261012-183000.jpg);
-    # otherwise the day it is marked. Kept if already set (re-recording).
-    if not paper.get("date"):
-        import datetime, re
-        m = re.search(r"_(\d{4})(\d{2})(\d{2})-\d{6}", meta.get("source") or "")
-        paper["date"] = f"{m[1]}-{m[2]}-{m[3]}" if m else datetime.date.today().isoformat()
-        paper["date_source"] = "photo filename" if m else "day it was marked"
-    paper.update({
-        "paper": meta.get("source") or spec["title"], "sha1": args.sha1,
-        "spec": spec_path.name, "test_id": spec["test_id"], "route": "qr-crops",
-        "read_by": "claude (crops from align_and_crop.py)", "questions": questions,
-    })
-    if args.note:
-        paper["note"] = args.note
+    paper = marker.mark_paper(spec, readings, before=paper, unsure=args.unsure,
+                              diagnoses=json.loads(args.diagnose) if args.diagnose else None,
+                              causes=causes, source=meta.get("source"), sha1=args.sha1,
+                              spec_name=spec_path.name, note=args.note)
+    questions = paper["questions"]
     PAPERS.mkdir(parents=True, exist_ok=True)
     dest.write_text(json.dumps(paper, indent=2, ensure_ascii=False))
 

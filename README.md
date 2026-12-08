@@ -368,6 +368,7 @@ answer in that column onto the wrong question.
 
 | | |
 |---|---|
+| `core.py` | The app's steps as functions that take data and return data, touching no student's files: plan, fill, draw, read the QR, crop, mark and record. The commands below are wrappers around them that read and write the files. |
 | `students.py` | Adds, lists and renames students, and tells every other script whose files to use. |
 | `sheetlib.py` | Shared by all sheets: skill keys, question helpers, page layout and the first pictures. |
 | `pictures.py` | The other pictures, K to high school, each with a helper that works out its answer. |
@@ -375,12 +376,15 @@ answer in that column onto the wrong question.
 | `templates/` | The question templates, one function per kind of question, kindergarten to high school. `hs.py` holds what the high school files share. |
 | `test_templates.py` | Tries every template hundreds of times and lists parts that have none. |
 | `test_layout.py` | Checks how the lines of a question break: no chopped words, split mixed numbers or stray choices. |
+| `test_core.py` | Runs every step in `core.py` on a student's data and fails if one opens a student's file or writes any file. |
+| `check.py` | Every check in one place: the tests, every saved paper marked again, every sheet drawn again against its saved fingerprint, and each student's next plan. Run it before committing. |
 | `make_tests.py` | Writes each of a student's new sheets once into their `tests/`, with a QR payload fingerprinted on what page 1 prints; refuses to change a sheet that may be printed. Every answer and predictable wrong answer is computed in code, so a question the code cannot verify is rejected. Writes the PDF and the JSON spec. |
 | `prepare_inbox.py` | Photo → upright page → QR → cropped answer and working regions. Pure OpenCV. |
-| `align_and_crop.py` | Registers the page on the ten printed answer boxes and crops them. Used by `prepare_inbox.py`. |
+| `align_and_crop.py` | Reads a photo and its spec, crops it with `crop.py` and writes the crops. Used by `prepare_inbox.py`. |
+| `crop.py` | Registers the page on the ten printed answer boxes and cuts out every answer and working region, from an image to images. |
 | `qr_read.py` | Decodes the sheet's QR, upscaling when the code is too small in the photo. Shared by the two scripts above so they agree on whether a sheet has a readable code. |
 | `record_paper.py` | Takes what Claude read, marks it against the spec, writes one record per paper and renders its review card. |
-| `mark.py` | The comparison rules: numeric, ¢ ↔ $, units when the question demands them. |
+| `mark.py` | The comparison rules: numeric, ¢ ↔ $, units when the question demands them. Also marks a whole paper (`mark_paper`) and adds diagnoses and causes (`attach`). |
 | `review.py` | Confirms readings flagged as unsure before they count. |
 | `review_card.py` | Renders a marked paper as one image: each question, what was read against what was expected, the skill, and the diagnosis. |
 | `skills.py` | Aggregates every paper into a per-skill record and plans what the next test should cover. |

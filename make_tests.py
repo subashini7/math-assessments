@@ -67,13 +67,7 @@ if refused:
 
 for code, qs, spec, what in plan:
     pdf = OUT / f"Math_Practice_Test_{code}.pdf"
-    c = canvas.Canvas(str(pdf), pagesize=A4)
-    c.setTitle(f"Math Practice Test {code}")
-    questions_page(c, code, qs, spec)
-    c.showPage()
-    answers_page(c, code, qs, spec)
-    c.showPage()
-    c.save()
+    pdf.write_bytes(render_pdf(code, qs, spec))
     (OUT / f"Math_Practice_Test_{code}.json").write_text(
         json.dumps(spec, indent=2, ensure_ascii=False))
     print(f"{what:<9} {pdf}  ({spec['qr_payload']})")

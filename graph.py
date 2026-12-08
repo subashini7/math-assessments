@@ -441,7 +441,7 @@ def to_svg(rec, comp=None, cache=None, box=(206, 48), gap=(26, 86), pad=28):
 if __name__ == "__main__":
     import sys
     import skills
-    rec = skills.record(skills.load_papers())
+    rec = skills.record(skills.load_papers(), skills.load_again())
     if "--dot" in sys.argv:
         print(to_dot(rec))
     elif "--svg" in sys.argv:

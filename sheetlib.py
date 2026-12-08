@@ -904,6 +904,12 @@ def questions_page(c, code, qs, spec):
     c.setFillColor(GREY); c.setFont("Helvetica", 8.5)
     c.drawRightString(W - M, M - 2, f"Test {code} · {spec['fingerprint']}  ·  Answer key on page 2")
 
+def skill_of(q):
+    """(what it checks, standard, learning components) for a question: from SK for a
+    sheet written by hand, from the question itself for one filled from a template."""
+    key = q.get("skill") or q.get("template")
+    return SK[key] if key in SK else (q["name"], q["standard"], q["parts"])
+
 def answers_page(c, code, qs, spec):
     c.setFillColor(NAVY); c.setFont("Helvetica-Bold", 20)
     c.drawString(M, H - M - 14, f"Answer Key: Math Practice Test {code}"
@@ -914,7 +920,7 @@ def answers_page(c, code, qs, spec):
     c.line(M, H - M - 42, W - M, H - M - 42)
     data = [[Paragraph(h, cellb) for h in ("Q", "Answer", "Working", "Skill checked")]]
     for i, q in enumerate(qs):
-        name, std, _ = SK[q["skill"]]
+        name, std, _ = skill_of(q)
         data.append([Paragraph(str(i + 1), cell), Paragraph(f"<b>{q['answer']}</b>", cell),
                      Paragraph(q["working"], small), Paragraph(f"{name} ({std})", small)])
     avail = W - 2 * M
@@ -946,7 +952,7 @@ def build_spec(code, qs, student=None, side=SIDE):
         **({"side": side} if side != M else {}),
     }
     for i, q in enumerate(qs):
-        name, std, lcs = SK[q["skill"]]
+        name, std, lcs = skill_of(q)
         spec["questions"].append({
             "id": f"{code}{i+1}", "number": i + 1, "text": q.get("plain") or q["text"],
             "answer": q["answer"], "accept": q["accept"],
@@ -967,6 +973,29 @@ def build_spec(code, qs, student=None, side=SIDE):
     spec["fingerprint"] = fingerprint(spec)
     spec["qr_payload"] = f"mpt:test={code}&h={spec['fingerprint']}"
     return spec
+
+
+def render_pdf(code, qs, spec):
+    """The two pages, questions and answer key, as PDF bytes."""
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf, pagesize=A4)
+    c.setTitle(f"Math Practice Test {code}")
+    questions_page(c, code, qs, spec)
+    c.showPage()
+    answers_page(c, code, qs, spec)
+    c.showPage()
+    c.save()
+    return buf.getvalue()
+
+
+def draw(code, qs, student=None, side=SIDE, wrong=None):
+    """A sheet from its ten questions: (spec, PDF bytes). `wrong` is the known wrong
+    answers by question number, for a sheet written by hand; a template question
+    carries its own. The questions passed in are not changed."""
+    qs = [dict(q) for q in qs]
+    finish([(code, qs)], {code: wrong or {}})
+    spec = build_spec(code, qs, student, side)
+    return spec, render_pdf(code, qs, spec)
 
 
 # Underscored helpers too: sheets.py files use them through `from sheetlib import *`.

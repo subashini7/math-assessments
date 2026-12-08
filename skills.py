@@ -19,15 +19,15 @@ import prereq
 import students
 
 HERE = Path(__file__).parent
-WHO = students.current()
-PAPERS = WHO.papers
 
 
-def load_papers():
-    if not PAPERS.exists():
+def load_papers(who=None):
+    """Every marked paper of a student (the one this run is for by default)."""
+    folder = (who or students.current()).papers
+    if not folder.exists():
         return []
     out = []
-    for f in sorted(PAPERS.glob("*.json")):
+    for f in sorted(folder.glob("*.json")):
         try:
             out.append(json.loads(f.read_text()))
         except json.JSONDecodeError:
@@ -133,7 +133,13 @@ def counts(q):
     return q.get("right") is not None and not (q.get("needs_review") and not q.get("confirmed"))
 
 
-def ask_again(papers):
+def load_again(who=None):
+    """The student's ask_again.json, or [] (see ask_again)."""
+    f = (who or students.current()).again
+    return json.loads(f.read_text()) if f.exists() else []
+
+
+def ask_again(papers, again):
     """Skills answered before, but never in the way a newer question template asks.
 
     The student's ask_again.json lists them: {"standard", "parts", "template", "why"},
@@ -142,14 +148,14 @@ def ask_again(papers):
     yet asked, so its standard is not mastered until a question from that template
     has been marked. Then the entry has no effect any more.
     """
-    if not WHO.again.exists():
+    if not again:
         return []
     done = {q.get("template") for p in papers for q in p.get("questions", []) if counts(q)}
-    return [{**e, "order": i} for i, e in enumerate(json.loads(WHO.again.read_text())) if e["template"] not in done]
+    return [{**e, "order": i} for i, e in enumerate(again) if e["template"] not in done]
 
 
-def record(papers):
-    """Per-standard tally. Only questions a parent confirmed, or that were read
+def record(papers, again=None):
+    """Per-standard tally, with `again` the student's ask_again list (load_again). Only questions a parent confirmed, or that were read
     without conflict, count - a disputed reading is not evidence about a skill."""
     by = defaultdict(lambda: {"right": 0, "wrong": 0, "unsure": 0,
                               "diagnoses": [], "papers": [], "description": None,
@@ -204,7 +210,7 @@ def record(papers):
                         if c not in r["asked"]}
         r["asked"] = sorted(r["asked"])
         r["last_asked"] = max(h[-1][0], part_asked.get(code, "")) if h else None
-    for e in ask_again(papers):
+    for e in ask_again(papers, again):
         if e["standard"] in by:
             r = by[e["standard"]]
             r.setdefault("again", []).append(e)
@@ -383,7 +389,8 @@ def plan_tests(rec, comp=None, base_grade=None, n=10, quota=None, coverage_grade
     used = {k: 0 for k in quota}
     roster = rosters(syl)
     parent = parent_of(syl)
-    base_grade = base_grade or WHO.grade
+    if not base_grade:
+        raise ValueError("plan_tests needs the student's grade as base_grade")
     coverage_grades = coverage_grades or tuple(g for g in (base_grade, students.NEXT[base_grade]) if g)
     unlocks = unlocks_for(syl, base_grade)
     no_sheet = syl.get("needs_diagram", {})
@@ -596,6 +603,7 @@ def deal(picks, sheets):
 
 
 def main():
+    WHO = students.current()
     ap = argparse.ArgumentParser()
     ap.add_argument("--no-graph", action="store_true", help="skip the knowledge graph")
     ap.add_argument("--dot", action="store_true", help="emit the graph as Graphviz and exit")
@@ -610,8 +618,8 @@ def main():
                     help="show how much of a whole grade has been tested (default: the student's grade)")
     args = ap.parse_args()
 
-    papers = load_papers()
-    rec = record(papers)
+    papers = load_papers(WHO)
+    rec = record(papers, load_again(WHO))
     comp = component_record(papers)
     if args.dot:
         print(kgraph.to_dot(rec))
@@ -620,7 +628,7 @@ def main():
         comp = component_record(papers)
         k = args.sheets
         quota = {b: q * k for b, q in QUOTA.items()}
-        out = plan_tests(rec, comp, n=10 * k, quota=quota, only_grade=args.grade)
+        out = plan_tests(rec, comp, base_grade=WHO.grade, n=10 * k, quota=quota, only_grade=args.grade)
         if out is None:
             sys.exit("No cache/syllabus.json.")
         head = "NEXT SHEET — 10 questions" if k == 1 else f"NEXT {k} SHEETS — {10 * k} questions, a standard repeated only for practice"

@@ -116,8 +116,8 @@ def render(paper_path):
     paper = json.loads(Path(paper_path).read_text())
     sha1 = paper.get("sha1") or Path(paper_path).stem
     qs = paper.get("questions", [])
-    papers = skills.load_papers()
-    rec, comp = skills.record(papers), skills.component_record(papers)
+    papers = skills.load_papers(WHO)
+    rec, comp = skills.record(papers, skills.load_again(WHO)), skills.component_record(papers)
 
     # Lay every row out first so the canvas can be sized exactly.
     rows = []

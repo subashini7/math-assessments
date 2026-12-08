@@ -285,6 +285,104 @@ def mark(spec, readings):
     return out
 
 
+CAUSES = ("units", "slip")
+
+
+def mark_paper(spec, readings, before=None, unsure=(), diagnoses=None, causes=None,
+               source=None, sha1=None, spec_name=None, note=None, today=None):
+    """The marked paper: one entry per question of `spec`, from what was read.
+
+    `readings` is {question id: what was written}; a missing one counts as blank.
+    `before` is this paper's earlier record, if it was marked already: diagnoses
+    read off the working, and causes, are kept where the reading is unchanged,
+    because they cost a person's attention and a new reading may mean a
+    different mistake. `unsure` lists answers whose handwriting is ambiguous;
+    they are held out of the skill record until confirmed. `diagnoses` and
+    `causes` ({id: "units" or "slip"}) are what a person read off the working.
+    `source` is the photo's file name, `today` an ISO date for a paper whose
+    file name carries none. Returns a new dict; nothing passed in is changed.
+    """
+    import datetime
+    paper = json.loads(json.dumps(before or {}))
+    causes = causes or {}
+    if bad := {i: c for i, c in causes.items() if c not in CAUSES + ("",)}:
+        raise ValueError(f'a cause is "units", "slip" or "", not {bad}')
+    ids = [q["id"] for q in spec["questions"]]
+    readings = {i: (readings.get(i) or "") for i in ids}
+    rows = {r["id"]: r for r in mark(spec, readings)}
+    given_diag = diagnoses or {}
+    kept = {q["id"]: q.get("diagnosis") for q in paper.get("questions", [])
+            if q.get("diagnosis") and q.get("diagnosis_source") != "spec"
+            and str(q.get("reading")) == str(readings.get(q["id"]))}
+    kept_cause = {q["id"]: q["cause"] for q in paper.get("questions", [])
+                  if q.get("cause") and str(q.get("reading")) == str(readings.get(q["id"]))}
+    questions = []
+    for q in spec["questions"]:
+        r = rows[q["id"]]
+        held = q["id"] in unsure
+        diag = None
+        if not r["right"]:
+            if r["diagnosis"] and r["diagnosis"] != NEEDS_MODEL:
+                diag = r["diagnosis"]            # the spec already knew this mistake
+            else:
+                diag = given_diag.get(q["id"]) or kept.get(q["id"])
+        cause = None if r["right"] else causes.get(q["id"], kept_cause.get(q["id"]))
+        questions.append({
+            "id": q["id"], "number": q["number"], "text": q["text"],
+            "standard": q["standard"], "skill": q["skill"],
+            "learning_component_ids": q["learning_component_ids"],
+            **{k: q[k] for k in ("template", "reason", "why") if q.get(k)},
+            "reading": r["reading"], "expected": q["answer"],
+            "right": None if held else r["right"],
+            "diagnosis": diag,
+            "diagnosis_source": ("spec" if diag and diag == r["diagnosis"]
+                                 else ("read from the working crop" if diag else None)),
+            **({"cause": cause} if cause else {}),
+            # A reader transcribed this from a crop, so it is confirmed unless
+            # the handwriting was called out as ambiguous.
+            "needs_review": held,
+            "confirmed": not held,
+        })
+    # When the paper was done, so the planner can space out review. The camera
+    # app stamps it into the file name (Test_K_h…_20261012-183000.jpg);
+    # otherwise the day it is marked. Kept if already set (re-recording).
+    if not paper.get("date"):
+        m = re.search(r"_(\d{4})(\d{2})(\d{2})-\d{6}", source or "")
+        paper["date"] = f"{m[1]}-{m[2]}-{m[3]}" if m else (today or datetime.date.today().isoformat())
+        paper["date_source"] = "photo filename" if m else "day it was marked"
+    paper.update({
+        "paper": source or spec["title"], "sha1": sha1,
+        "spec": spec_name, "test_id": spec["test_id"], "route": "qr-crops",
+        "read_by": "claude (crops from align_and_crop.py)", "questions": questions,
+    })
+    if note:
+        paper["note"] = note
+    return paper
+
+
+def attach(paper, diagnoses=None, causes=None):
+    """`paper` with diagnoses ({id: why it went wrong}, read off the working) and
+    causes ({id: "units", "slip", or "" to take one back}) added to its wrong
+    answers. Returns a new dict; raises ValueError for a cause on an answer that
+    is not wrong."""
+    paper = json.loads(json.dumps(paper))
+    given, causes = diagnoses or {}, causes or {}
+    if bad := {i: c for i, c in causes.items() if c not in CAUSES + ("",)}:
+        raise ValueError(f'a cause is "units", "slip" or "", not {bad}')
+    wrong = {q["id"] for q in paper["questions"] if q["right"] is False}
+    if not set(causes) <= wrong:
+        raise ValueError(f"a cause is for wrong answers; not {', '.join(sorted(set(causes) - wrong))}")
+    for q in paper["questions"]:
+        if causes.get(q["id"]):
+            q["cause"] = causes[q["id"]]
+        elif q["id"] in causes:
+            q.pop("cause", None)
+        if q["id"] in given:
+            q["diagnosis"] = given[q["id"]]
+            q["diagnosis_source"] = "read from the working crop"
+    return paper
+
+
 if __name__ == "__main__":
     spec = json.load(open(sys.argv[1])); readings = json.loads(sys.argv[2])
     rows = mark(spec, readings)
