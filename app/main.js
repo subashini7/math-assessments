@@ -613,13 +613,14 @@ async function openPaper(paperId, localCrops = null) {
   $("results").replaceChildren(...qs.map((q) => {
     const a = byNumber[q.number] ?? {};
     const li = document.createElement("li");
-    li.innerHTML = '<div class="head"><span class="q"></span><span class="mark"></span></div><img alt=""><div class="detail"></div>' +
+    li.innerHTML = '<div class="head"><span class="q"></span><span class="verdict"></span></div><img alt=""><div class="detail"></div>' +
       '<button class="link confusing">This question is confusing</button><p class="msg"></p>';
     li.querySelector(".q").textContent = `${q.number}. ${plainText(q.text)}`;
-    const mark = li.querySelector(".mark");
+    // "verdict", not "mark": .mark is the logo in the header, a 28px navy square
+    const mark = li.querySelector(".verdict");
     const isHeld = !a.sure && a.confirmed_reading === null && !a.voided;
-    [mark.textContent, mark.className] = a.voided ? ["not counted", "mark void"] : isHeld ? ["to check", "mark held"]
-      : a.right ? ["✓ right", "mark right"] : ["✗ wrong", "mark wrong"];
+    [mark.textContent, mark.className] = a.voided ? ["not counted", "verdict void"] : isHeld ? ["to check", "verdict held"]
+      : a.right ? ["✓ right", "verdict right"] : ["✗ wrong", "verdict wrong"];
     if (crops[`${q.id}.png`]) li.querySelector("img").src = crops[`${q.id}.png`]; else li.querySelector("img").remove();
     const read = a.confirmed_reading ?? a.reading;
     const lines = [`Read: ${read === "" || read == null ? "(blank)" : read}`, `Expected: ${plainText(q.answer)}`];
