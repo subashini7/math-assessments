@@ -1,0 +1,16 @@
+{
+  "name": "math-assessments-db",
+  "private": true,
+  "type": "module",
+  "description": "The app's database: tables, access rules, and a privacy test that runs without Supabase.",
+  "scripts": {
+    "test": "node tests/privacy.mjs",
+    "test:live": "node tests/privacy_live.mjs",
+    "test:backup": "node tests/backup_live.mjs",
+    "test:app": "node tests/app_live.mjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.5.17",
+    "@supabase/supabase-js": "2.119.2"
+  }
+}
