@@ -1,10 +1,13 @@
 """Check how the lines of a question break when it is printed.
 
-    python3 test_layout.py
+    python3 tests/test_layout.py
 
 test_templates.py checks that no template ever prints a line that ends inside a word.
 This checks the code it relies on, with text that used to print badly.
 """
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))   # the library is in the repository root
 import templates as T
 
 N = T.NBSP

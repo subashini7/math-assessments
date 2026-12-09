@@ -5,15 +5,18 @@ high stated confidence. Disputed readings are therefore held out
 of the skill record until a person says what the page actually says. This is
 that step, in the terminal until there is a web page.
 
-    python3 review.py            # walk the disputed questions
-    python3 review.py --all      # walk every question, not just disputed ones
-    python3 review.py --list     # just show what is pending
+    python3 scripts/review.py            # walk the disputed questions
+    python3 scripts/review.py --all      # walk every question, not just disputed ones
+    python3 scripts/review.py --list     # just show what is pending
 
 Enter = accept the shown reading, or type the correct one. `s` skips, `q` quits.
 
 A confirmed answer is marked straight away against the sheet's spec, so it counts in
 the skill record. Answers voided by a parent are left alone.
 """
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))   # the library is in the repository root
 import argparse, json
 
 import mark
@@ -55,7 +58,7 @@ def mark_confirmed(paper):
     need = [q["id"] for q in done if not q["right"] and not q["diagnosis"]]
     if need:
         print(f"  Needs a diagnosis: {', '.join(need)}. Read the working in {meta.parent}, then:\n"
-              f"  python3 record_paper.py {paper['sha1']}{WHO.flag} --diagnose '{{\"{need[0]}\": \"...\"}}'")
+              f"  python3 scripts/record_paper.py {paper['sha1']}{WHO.flag} --diagnose '{{\"{need[0]}\": \"...\"}}'")
     return done
 
 
@@ -77,7 +80,7 @@ def main():
 
     files = sorted(PAPERS.glob("*.json"))
     if not files:
-        print(f"Nothing in {PAPERS}. Run prepare_inbox.py first.")
+        print(f"Nothing in {PAPERS}. Run scripts/prepare_inbox.py first.")
         return
 
     total, last = 0, None

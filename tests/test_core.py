@@ -1,6 +1,6 @@
 """The functions in core.py touch no files: each step runs on data passed in.
 
-    python3 test_core.py --student NAME
+    python3 tests/test_core.py --student NAME
 
 Loads a student's papers, questions and one photo the way the commands do, then
 runs every step in core.py while watching every file Python opens. Fails if a step
@@ -8,6 +8,9 @@ opens any of the student's files, or opens any file for writing. Reading the
 shared curriculum data in cache/ and the templates is allowed: they are part of
 the program.
 """
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))   # the library is in the repository root
 import json
 import os
 import sys

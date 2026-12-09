@@ -1,7 +1,7 @@
 """Render a marked paper as one image a parent can review at a glance.
 
-    python3 review_card.py                 # every paper of this student's
-    python3 review_card.py <sha1> [...]    # just these
+    python3 scripts/review_card.py                 # every paper of this student's
+    python3 scripts/review_card.py <sha1> [...]    # just these
 
 One row per question: right or wrong, what was read against what was expected,
 the skill and standard it checks, and the diagnosis with where it came from.
@@ -11,6 +11,9 @@ so a misreading can be caught without opening the photo.
 record_paper.py calls `render` every time it writes a paper, so the card always
 matches the record, including diagnoses attached afterwards.
 """
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))   # the library is in the repository root
 import json, sys
 from pathlib import Path
 

@@ -1,10 +1,10 @@
 """Step 3 of Plan.md: which model should read the handwriting, and what it costs.
 
-    python3 reading_test.py check            # confirm saved readings by eye, in the browser
-    python3 reading_test.py check --n 200    # take the sample up to 200 answers
-    python3 reading_test.py run haiku        # send each checked answer to Haiku 5.5
-    python3 reading_test.py run opus         # and to Opus 5.5
-    python3 reading_test.py score            # compare options B, C and D
+    python3 scripts/reading_test.py check            # confirm saved readings by eye, in the browser
+    python3 scripts/reading_test.py check --n 200    # take the sample up to 200 answers
+    python3 scripts/reading_test.py run haiku        # send each checked answer to Haiku 5.5
+    python3 scripts/reading_test.py run opus         # and to Opus 5.5
+    python3 scripts/reading_test.py score            # compare options B, C and D
 
 1. **check** picks answers from every student's marked papers and shows each one: the
    answer box, the working beside it, the question, and the reading saved when the
@@ -30,6 +30,9 @@ ANTHROPIC_API_KEY=... Set a monthly spending limit on the key in the Console as 
 Everything this writes is under students/reading_test/, which is git-ignored: it holds
 children's handwriting.
 """
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))   # the library is in the repository root
 import argparse, concurrent.futures as cf, hashlib, json, math, os, random, re, sys, threading, time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -38,7 +41,7 @@ from pathlib import Path
 import mark
 import students
 
-HERE = Path(__file__).parent
+HERE = Path(__file__).resolve().parent.parent   # the repository root, where .env is
 OUT = students.ROOT / "reading_test"
 KEY = OUT / "key.json"
 RUNS = OUT / "runs"
@@ -184,7 +187,7 @@ function show(){
   const done=items.filter(x=>x.checked).length;
   document.getElementById('count').textContent=done+' of '+items.length+' checked';
   const c=document.getElementById('card');
-  if(i>=items.length){c.innerHTML='<p class=done>All checked. Run: python3 reading_test.py run haiku</p>'+
+  if(i>=items.length){c.innerHTML='<p class=done>All checked. Run: python3 scripts/reading_test.py run haiku</p>'+
     (items.length?'<button onclick="i=items.length-1;show()">Back</button>':'');return;}
   const it=items[i],k=it.checked;
   c.innerHTML=`<p class=muted>${i+1}. ${it.id}${k?' &middot; checked: '+(k.status=='unclear'?"can't tell":'"'+esc(k.reading)+'"'):''}</p>
@@ -340,7 +343,7 @@ def run(args):
     key = load_key()
     todo_all = [k for k in key["order"] if key["checked"].get(k)]
     if not todo_all:
-        sys.exit("Nothing checked yet. Run: python3 reading_test.py check")
+        sys.exit("Nothing checked yet. Run: python3 scripts/reading_test.py check")
     RUNS.mkdir(parents=True, exist_ok=True)
     out = RUNS / f"{args.model}_{args.effort}.jsonl"
     done = {}
@@ -378,7 +381,7 @@ def run(args):
                 for other in futures:
                     other.cancel()
                 break
-    print(f"Done. ${spent:.4f} spent in all on this prompt. Next: python3 reading_test.py score")
+    print(f"Done. ${spent:.4f} spent in all on this prompt. Next: python3 scripts/reading_test.py score")
 
 
 # --- score: options B, C and D ----------------------------------------------
@@ -417,7 +420,7 @@ def score(args):
     answers = all_answers()
     haiku, opus = load_run(f"haiku_{args.effort}"), load_run(f"opus_{args.effort}")
     if not haiku and not opus:
-        sys.exit(f"No runs at effort {args.effort} with the current prompt. Run: python3 reading_test.py run haiku")
+        sys.exit(f"No runs at effort {args.effort} with the current prompt. Run: python3 scripts/reading_test.py run haiku")
     keyed = [k for k in key["order"] if key["checked"].get(k) and k in answers]
 
     def option_c(k):

@@ -119,7 +119,7 @@ def cause_of(q):
     number was right) or "slip" (right method, but a copying, carrying or arithmetic
     slip). None for everything else, including when nobody can tell.
 
-    Whoever reads the working says so with record_paper.py --cause. A units miss the
+    Whoever reads the working says so with scripts/record_paper.py --cause. A units miss the
     code explained is recognised by its wording."""
     if q.get("cause"):
         return q["cause"]
@@ -687,7 +687,7 @@ def main():
         # Nothing to rank yet, but the grade ahead can already be seen.
         (out / "graph_by_grade.svg").write_text(kgraph.to_svg_by_grade(rec, comp, grades=(WHO.grade,)))
         print(f"Nothing marked yet. The grade's standards: {out / 'graph_by_grade.svg'}"
-              f"\nDrop photos of finished sheets in {WHO.inbox} and run prepare_inbox.py{WHO.flag}.")
+              f"\nDrop photos of finished sheets in {WHO.inbox} and run scripts/prepare_inbox.py{WHO.flag}.")
         return
     print(f"{'standard':<14} {'status':<9} {'right':>5} {'wrong':>5} {'unsure':>6}  skill")
     for code in sorted(rec, key=lambda c: (status(rec[c]) != "weak", c)):

@@ -1,8 +1,8 @@
 """Every check in one place. Run it before committing a change to how sheets are
 planned, filled, drawn, cropped or marked.
 
-    python3 check.py              # everything
-    python3 check.py --quick      # templates tried 30 times each instead of 200
+    python3 tests/check.py              # everything
+    python3 tests/check.py --quick      # templates tried 30 times each instead of 200
 
 1. The tests: test_templates.py, test_layout.py, test_planner.py, and test_core.py,
    which runs every step in core.py and fails if one touches a file.
@@ -17,6 +17,9 @@ planned, filled, drawn, cropped or marked.
 
 Reads the students' files and writes nothing.
 """
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))   # the library is in the repository root
 import json
 import runpy
 import subprocess

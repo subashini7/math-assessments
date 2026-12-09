@@ -1,7 +1,7 @@
 """Rebuild the K-12 curriculum cache from the Learning Commons bulk export.
 
-    python3 sync_learning_commons.py --data DIR     # DIR holds nodes.jsonl, relationships.jsonl
-    python3 sync_learning_commons.py --download DIR # fetch the export into DIR first
+    python3 scripts/sync_learning_commons.py --data DIR     # DIR holds nodes.jsonl, relationships.jsonl
+    python3 scripts/sync_learning_commons.py --download DIR # fetch the export into DIR first
     ... --version v1.18.0                           # a newer export than the last one used
 
 The export is public and needs no API key:
@@ -38,13 +38,16 @@ show. The run lists them; add those parts to `not_on_sheet` in components.json.
 
 Learning Commons data is CC BY 4.0.
 """
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))   # the library is in the repository root
 import argparse, collections, datetime, json, re, subprocess
 from pathlib import Path
 
 VERSION = "v1.17.0"
 EXPORT = "https://cdn.learningcommons.org/knowledge-graph/{}/exports"
 CA_FRAMEWORK = "California Common Core State Standards - Mathematics"
-CACHE = Path(__file__).parent / "cache"
+CACHE = Path(__file__).resolve().parent.parent / "cache"
 GRADES = ["K", "1", "2", "3", "4", "5", "6", "7", "8"]
 HS_COURSES = ["Algebra I", "Geometry", "Algebra II",
               "Mathematics I", "Mathematics II", "Mathematics III"]

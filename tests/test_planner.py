@@ -1,7 +1,10 @@
 """When a mistake sends the planner back to easier skills, and when it does not.
 
-    python3 test_planner.py --student NAME     # any student; their record is not read
+    python3 tests/test_planner.py --student NAME     # any student; their record is not read
 """
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))   # the library is in the repository root
 import skills
 
 

@@ -34,10 +34,10 @@ tracked file or commit message.
 ## 1. Make the sheets
 
 ```
-$V new_sheet.py --student NAME --dry --seed 7          # show the questions, write nothing
-$V new_sheet.py --student NAME --seed 7                # the same sheet, written
-$V new_sheet.py --student NAME --sheets 3 --seed 7     # a batch, planned together
-$V new_sheet.py --student NAME --grade 3 --seed 7      # a one-off kept inside one grade
+$V scripts/new_sheet.py --student NAME --dry --seed 7          # show the questions, write nothing
+$V scripts/new_sheet.py --student NAME --seed 7                # the same sheet, written
+$V scripts/new_sheet.py --student NAME --sheets 3 --seed 7     # a batch, planned together
+$V scripts/new_sheet.py --student NAME --grade 3 --seed 7      # a one-off kept inside one grade
 ```
 
 Do a `--dry` run with a seed, read every question as the child would, then run it again
@@ -48,7 +48,7 @@ templates and the sheets made so far have not changed.
   sees the same record and asks about the same things.
 - **`--grade` is for a one-off.** Run `students.py grade` only if they have moved up.
 - **A bad question is a bad template.** Fix it in `templates/grade*.py`, run
-  `$V test_templates.py`, and do the dry run again. Do not edit the saved question.
+  `$V tests/test_templates.py`, and do the dry run again. Do not edit the saved question.
 - **"Only N standards to ask about have question templates"** means the plan ran short.
   Make fewer sheets. If it names standards without a template, write one. If it names
   none, the student has nearly run out at this level: suggest moving them up, and do
@@ -63,7 +63,7 @@ silently: if you depart from it, say so and why.
 ## 2. Look at the pages
 
 ```
-$V make_tests.py --student NAME       # should say "nothing new to write"
+$V scripts/make_tests.py --student NAME       # should say "nothing new to write"
 mkdir -p students/NAME/cache/previews
 pdftoppm -png -r 110 students/NAME/tests/Math_Practice_Test_X.pdf students/NAME/cache/previews/Test_X
 ```

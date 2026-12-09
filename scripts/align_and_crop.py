@@ -1,7 +1,7 @@
 """Straighten a photo of a sheet and write its answer and working crops.
 
-    python3 align_and_crop.py <photo> <out dir> <spec dir> [--source NAME]
-    python3 align_and_crop.py <photo> <out dir> <spec dir> <spec.json> <x,y>
+    python3 scripts/align_and_crop.py <photo> <out dir> <spec dir> [--source NAME]
+    python3 scripts/align_and_crop.py <photo> <out dir> <spec dir> <spec.json> <x,y>
 
 The work is done by crop.py; this reads the photo and spec and writes the files:
 straightened.jpg, <id>.png and <id>_working.png for every question, and
@@ -16,6 +16,9 @@ The second form is a manual fallback for a QR that is printed but unreadable
 image, as fractions "x,y" of width and height. Position is all the QR contributes
 to geometry - which way is up, and which column is right.
 """
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))   # the library is in the repository root
 import json
 import sys
 

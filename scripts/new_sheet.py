@@ -1,13 +1,16 @@
 """Make a student's next sheet: plan it, fill it from templates, and write the PDF.
 
-    python3 new_sheet.py --student Maya              # one sheet
-    python3 new_sheet.py --student Maya --sheets 3   # a batch, planned together
-    python3 new_sheet.py --student Maya --dry        # show the questions, write nothing
+    python3 scripts/new_sheet.py --student Maya              # one sheet
+    python3 scripts/new_sheet.py --student Maya --sheets 3   # a batch, planned together
+    python3 scripts/new_sheet.py --student Maya --dry        # show the questions, write nothing
 
 The planner (skills.py) picks the standards and says why. For each, the template that
 covers most of what is failing, or else most of what has never been asked, writes the
 question. The questions are saved as data, so a sheet never changes once made.
 """
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))   # the library is in the repository root
 import argparse, datetime, json, random, subprocess, sys
 from pathlib import Path
 

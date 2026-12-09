@@ -139,7 +139,7 @@ everyday words.
 ## 3. Generate
 
 ```
-$V make_tests.py --student NAME     # writes only new letters into students/<name>/tests/
+$V scripts/make_tests.py --student NAME     # writes only new letters into students/<name>/tests/
 ```
 
 Give each new sheet that student's **next unused letter** (a new student starts at
@@ -148,7 +148,7 @@ fingerprint covers what page 1 prints (title, student's name, question text, box
 
 - Re-running is safe. Existing sheets are left untouched, so only the new
   letters appear. The build names any whose spec is behind `sheets.py`
-  (new component ids, newly observed wrong answers). `$V make_tests.py --refresh`
+  (new component ids, newly observed wrong answers). `$V scripts/make_tests.py --refresh`
   rewrites those in place without invalidating the printed copy; use it only
   when that is what you want. Nothing to delete by hand.
 - If a question's wording or the layout would change, the build refuses and

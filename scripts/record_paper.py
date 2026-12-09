@@ -1,6 +1,6 @@
 """Record what Claude read off a prepared paper. No model, no API.
 
-    python3 record_paper.py <sha1> --readings '{"A1": "4.415", "A2": "25.2", ...}'
+    python3 scripts/record_paper.py <sha1> --readings '{"A1": "4.415", "A2": "25.2", ...}'
 
 For a QR sheet the spec supplies everything else: the correct answer, the
 accepted forms, the unit rule, the standard, the learning components, and the
@@ -10,16 +10,19 @@ coming from a reader is the transcription.
 Diagnoses for wrong answers are attached the same way once the working crops
 have been read:
 
-    python3 record_paper.py <sha1> --diagnose '{"A9": "No working shown; likely a guess"}'
+    python3 scripts/record_paper.py <sha1> --diagnose '{"A9": "No working shown; likely a guess"}'
 
 If the method was right and the answer wrong only through its unit, or a copying,
 carrying or arithmetic slip, say so. The planner then does not go back to easier skills:
 
-    python3 record_paper.py <sha1> --cause '{"BZ8": "slip", "C10": "units"}'
+    python3 scripts/record_paper.py <sha1> --cause '{"BZ8": "slip", "C10": "units"}'
 
 Anything the spec can already explain is filled in automatically from
 `common_wrong_answers`, so only the genuinely new mistakes need a reader.
 """
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))   # the library is in the repository root
 import argparse, json, sys
 from pathlib import Path
 
@@ -149,7 +152,7 @@ def main():
     need = [q["id"] for q in wrong if not q["diagnosis"]]
     if need:
         print(f"\nRead the working crops for {', '.join(need)} in {PREP / args.sha1}/, then:")
-        print(f"  python3 record_paper.py {args.sha1}{WHO.flag} --diagnose '{{\"{need[0]}\": \"...\"}}'")
+        print(f"  python3 scripts/record_paper.py {args.sha1}{WHO.flag} --diagnose '{{\"{need[0]}\": \"...\"}}'")
     if args.unsure:
         print(f"\nheld out of the skill record as ambiguous: {', '.join(args.unsure)}")
     write_card(dest)

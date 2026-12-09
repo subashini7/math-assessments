@@ -1,8 +1,8 @@
 """Try every question template many times, and show what is covered.
 
-    python3 test_templates.py                # 200 tries each
-    python3 test_templates.py --show 1       # also print one example of each for a grade
-    python3 test_templates.py --only HSA     # try only the standards that start like this
+    python3 tests/test_templates.py                # 200 tries each
+    python3 tests/test_templates.py --show 1       # also print one example of each for a grade
+    python3 tests/test_templates.py --only HSA     # try only the standards that start like this
 
 Fails if a template ever writes a question its own key would mark wrong, or would mark
 wrong when a point is written with decimals or a root with its unit. Also fails if a
@@ -15,6 +15,9 @@ blocks. Draw each figure, run the same box finding on it, and fail on any hit. T
 grade 1 squares picture did this on a real sheet (student 2, sheet C) and was fixed
 by hand. See "After the first version" in Plan.md.
 """
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))   # the library is in the repository root
 import argparse, json, random, re
 from pathlib import Path
 
@@ -62,7 +65,7 @@ def main():
     for t in sorted(ts, key=lambda t: t["variety"]):
         if t["variety"] < 8:
             print(f"  few variations ({t['variety']}): {t['key']}")
-    syl = json.loads((Path(__file__).parent / "cache" / "syllabus.json").read_text())
+    syl = json.loads((Path(__file__).resolve().parent.parent / "cache" / "syllabus.json").read_text())
     have = {(t["standard"], p) for t in ts for p in t["parts"]}
     for g, roster in syl["grades"].items():
         want = [(c, p) for c in roster if c not in syl["needs_diagram"] for p in prereq.sheet_components(c)]

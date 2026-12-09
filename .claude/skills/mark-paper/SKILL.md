@@ -26,7 +26,7 @@ round it with `--spec`: the marks would go into the wrong child's record.
 ## 1. Prepare
 
 ```
-$V prepare_inbox.py --student NAME
+$V scripts/prepare_inbox.py --student NAME
 ```
 
 It hashes each new photo, finds the orientation itself, decodes the QR and crops
@@ -86,7 +86,7 @@ Known traps on these papers, all of which have actually occurred:
 ## 3. Record and mark
 
 ```
-$V record_paper.py <sha1> --student NAME --readings '{"C1":"18","C2":"0.4", ...}'
+$V scripts/record_paper.py <sha1> --student NAME --readings '{"C1":"18","C2":"0.4", ...}'
 ```
 
 The spec supplies the correct answers, accepted forms, unit rules, standards and
@@ -104,7 +104,7 @@ Anything printed as `NEEDS A DIAGNOSIS` has no stored explanation. Read its
 working crop (`<id>_working.png`) and write what the page shows:
 
 ```
-$V record_paper.py <sha1> --student NAME --spec <spec> --diagnose '{"C1":"..."}'
+$V scripts/record_paper.py <sha1> --student NAME --spec <spec> --diagnose '{"C1":"..."}'
 ```
 
 **Check the code's diagnoses too, do not just accept them.** They are matched on
@@ -127,7 +127,7 @@ useful; "struggles with decimals" is not.
 a right method with a copying, carrying or arithmetic slip, record that as well:
 
 ```
-$V record_paper.py <sha1> --student NAME --cause '{"C2":"slip","C7":"units"}'
+$V scripts/record_paper.py <sha1> --student NAME --cause '{"C2":"slip","C7":"units"}'
 ```
 
 Two wrong answers without a cause send the planner back to easier skills, so a
@@ -161,7 +161,7 @@ Tell the person, in this order:
    right or wrong, reading against expected, skill and standard, the diagnosis
    and its source, and the answer-box crop when the QR route was used.
    `record_paper.py` rewrites it on every `--readings` and `--diagnose`, so
-   look at it after the last diagnosis. `$V review_card.py` regenerates all of
+   look at it after the last diagnosis. `$V scripts/review_card.py` regenerates all of
    them.
 
 Keep it short. Do not restate the whole record; say what moved.

@@ -1,6 +1,6 @@
 """Get images in a student's inbox ready for Claude to read. No API calls, no model.
 
-    python3 prepare_inbox.py --student Maya
+    python3 scripts/prepare_inbox.py --student Maya
 
 For each image not already recorded: fix the orientation, and either
   - QR sheet: register it on the printed answer boxes and cut out every answer
@@ -10,6 +10,9 @@ then print the paths to read.
 
 Claude reads those files directly and writes the result with `record_paper.py`.
 """
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))   # the library is in the repository root
 import argparse, hashlib, json, subprocess, sys
 from pathlib import Path
 
@@ -206,7 +209,7 @@ def main():
         else:
             for p in write_halves(im, out, args.width):
                 print(f"    READ: {p}")
-        print(f"    then: python3 record_paper.py {digest}{WHO.flag} <<'JSON'  ...  JSON")
+        print(f"    then: python3 scripts/record_paper.py {digest}{WHO.flag} <<'JSON'  ...  JSON")
 
     print("\nIf a page is upside down or mirrored, set it in "
           f"{omap} and re-run with --force.")

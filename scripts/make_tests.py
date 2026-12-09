@@ -1,11 +1,14 @@
 """Write one student's practice sheets: a PDF and a matching JSON spec each.
 
-    python3 make_tests.py --student Maya             # only sheets not written yet
-    python3 make_tests.py --student Maya --refresh   # also update existing specs
+    python3 scripts/make_tests.py --student Maya             # only sheets not written yet
+    python3 scripts/make_tests.py --student Maya --refresh   # also update existing specs
 
 The questions come from students/<name>/sheets.py (written by hand) and
 students/<name>/questions/ (filled in by new_sheet.py), everything else from sheetlib.py.
 """
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))   # the library is in the repository root
 import runpy
 
 import students
