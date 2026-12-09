@@ -217,7 +217,44 @@ def same(a, b, units=True):
 NEEDS_MODEL = "-> send working to model"
 
 
+def _gap_filled(q, r):
+    """What a child wrote in the gap, when they copied the whole statement out:
+    "327 > 305" for "Write >, < or = in the gap. 327 __ 305", or "62 more than 25"
+    for "62 is __ than 25". The words and numbers of the statement are taken out
+    and what is left is the answer. Only when the reading has one of the
+    statement's numbers in it, so an answer that only looks like it is untouched.
+    None when it does not apply."""
+    import html
+    text = html.unescape(str(q.get("text") or "")).replace("\u00a0", " ")
+    text = re.sub(r"<[^>]+>", " ", text)
+    statement = next((part for part in re.split(r"(?<=[.?!])\s+", text) if "__" in part), None)
+    if not statement:
+        return None
+    left, _, right = statement.partition("__")
+    words = re.findall(r"[\w.,/]+|[^\w\s]", left + " " + right)
+    numbers = {w for w in words if re.fullmatch(r"\d[\d,./]*", w.rstrip(".,"))}
+    tokens = re.findall(r"[\w.,/]+|[^\w\s]", str(r))
+    if not any(t.rstrip(".,") in {n.rstrip(".,") for n in numbers} for t in tokens):
+        return None
+    drop = {w.rstrip(".,").lower() for w in words if w.strip(".,")}
+    rest = [t for t in tokens if t.rstrip(".,").lower() not in drop]
+    return " ".join(rest) if rest and len(rest) < len(tokens) else None
+
+
 def judge(q, r):
+    """Whether a reading is right, and if not, the known reason. A child who wrote
+    the whole statement out, with the answer in the gap, is marked on the gap."""
+    ok, diag = _judge(q, r)
+    if not ok:
+        gap = _gap_filled(q, r)
+        if gap is not None:
+            ok2, diag2 = _judge(q, gap)
+            if ok2 or diag2 != NEEDS_MODEL:      # right, or a known mistake
+                return ok2, diag2
+    return ok, diag
+
+
+def _judge(q, r):
     """Mark one answer. `diag` is NEEDS_MODEL when the code cannot explain it."""
     # "A = 60 students" or "7/4 m = 1 3/4 m": the final answer is after the last "=".
     # Not when the answer IS an equation: "B×6=A" would be cut down to "A".
