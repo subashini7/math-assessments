@@ -246,6 +246,14 @@ def judge(q, r):
     the whole statement out, with the answer in the gap, is marked on the gap."""
     ok, diag = _judge(q, r)
     if not ok:
+        # A dot after the answer, like a full stop ("M-3=4." on CI5), changes
+        # nothing: not a sentence's end, and not a decimal point after a whole number
+        bare = re.sub(r"(?<=[^.\s])\s*\.\s*$", "", str(r))
+        if bare != str(r):
+            ok2, diag2 = _judge(q, bare)
+            if ok2 or diag2 != NEEDS_MODEL:
+                return ok2, diag2
+            r = bare
         gap = _gap_filled(q, r)
         if gap is not None:
             ok2, diag2 = _judge(q, gap)
