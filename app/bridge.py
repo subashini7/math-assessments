@@ -9,7 +9,9 @@ import html
 import random
 
 import core
+import mark
 import sheetlib
+import skills
 import templates
 
 
@@ -94,3 +96,55 @@ def sheet_pdf(letter, questions, nickname, side):
     Its fingerprint, and so its QR, come out as when it was made."""
     spec, pdf = core.draw(letter, questions, nickname, side)
     return {"qr_payload": spec["qr_payload"], "pdf": base64.b64encode(pdf).decode()}
+
+
+def crop_photo(pixels, width, height, spec, payload, centre):
+    """Crop a photo of the sheet `spec`, taken by the phone, as the step 4 page does:
+    RGBA pixels, and the QR the page read (payload, centre in pixels). Returns the
+    ten answer crops and the working crops as base64 PNGs, keyed by question id,
+    or {"ok": False, "reason": ...} saying what to do."""
+    import cv2
+    import numpy as np
+    img = cv2.cvtColor(np.frombuffer(pixels, np.uint8).reshape(height, width, 4), cv2.COLOR_RGBA2BGR)
+    if spec.get("qr_payload") != payload:
+        return {"ok": False, "reason": "This photo is of a different sheet. Take it again."}
+    try:
+        got = core.crop(img, spec, centre)
+    except core.CannotCrop as e:
+        return {"ok": False, "reason": str(e).split(" -> ")[0].capitalize() + ". Take the photo again: flat, in good light, the whole page in the frame."}
+    png = lambda im: base64.b64encode(cv2.imencode(".png", im)[1].tobytes()).decode()
+    return {"ok": True, "answers": {k: png(v) for k, v in got["answers"].items()},
+            "working": {k: png(v) for k, v in got["working"].items()}, "quality": got["quality"]}
+
+
+def mark_answers(spec, answers):
+    """Marks for a paper with mark.py, as on the computer. `answers` are the database
+    rows: number, reading, sure, confirmed_reading. A held answer not yet confirmed is
+    left unmarked. Returns [{number, right, diagnosis, diagnosis_source, cause}]."""
+    by_number = {a["number"]: a for a in answers}
+    readings, held = {}, []
+    for q in spec["questions"]:
+        a = by_number.get(q["number"]) or {}
+        readings[q["id"]] = a.get("confirmed_reading") if a.get("confirmed_reading") is not None else (a.get("reading") or "")
+        if not a.get("sure", True) and a.get("confirmed_reading") is None:
+            held.append(q["id"])
+    paper = mark.mark_paper(spec, readings, unsure=held)
+    return [{"number": q["number"], "right": q["right"], "diagnosis": q["diagnosis"],
+             "diagnosis_source": q["diagnosis_source"], **({"cause": q["cause"]} if q.get("cause") else {})}
+            for q in paper["questions"]]
+
+
+def progress(level, sheets, papers, answers):
+    """What the record says, for the progress screen: each standard asked, with its
+    status and counts; how much of the child's grade has been tried; and what the
+    next sheet would ask about, and why."""
+    marked = papers_from_db(sheets, papers, answers)
+    rec = skills.record(marked)
+    rows = [{"standard": code, "status": skills.status(r), "right": r["right"], "wrong": r["wrong"],
+             "skill": r.get("description"), "why_wrong": list(dict.fromkeys(r["diagnoses"]))[-2:]}
+            for code, r in sorted(rec.items())]
+    cover = skills.coverage(rec, level) or []
+    nxt = core.plan(marked, level, 1)
+    return {"standards": rows,
+            "grade_total": len(cover), "grade_tried": sum(1 for c in cover if c["n"]),
+            "next": [{"standard": p["standard"], "reason": p["reason"], "why": p["why"]} for p in nxt["picks"]]}

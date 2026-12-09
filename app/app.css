@@ -154,3 +154,36 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
 .sheet-list .again { flex-shrink: 0; }
 .sheet-list .acts { display: flex; gap: 14px; align-items: center; flex-shrink: 0; }
 .sheet-list .acts a { color: var(--accent); font-weight: 600; }
+
+/* ---- screens 3 to 7 */
+.wide { width: 100%; margin: 0 0 12px; }
+.viewfinder { position: relative; border-radius: 12px; overflow: hidden; background: #000; margin: 12px 0; }
+.viewfinder video { display: block; width: 100%; max-height: 65vh; object-fit: contain; }
+.pill { position: absolute; left: 10px; top: 10px; padding: 4px 12px; border-radius: 999px; font-size: 0.9rem;
+        font-weight: 600; color: #fff; background: rgba(0, 0, 0, 0.6); }
+.pill.good { background: #16803d; } .pill.warn { background: #b45309; }
+.crops { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
+.crops figure { margin: 0; }
+.crops img, .results img, .confirm-list img { width: 100%; border: 1px solid var(--line); border-radius: 6px; background: #fff; display: block; }
+.crops figcaption { font-size: 0.8rem; color: var(--muted); }
+.actions.spread { justify-content: space-between; }
+.score { font-size: 1.3rem; font-weight: 650; margin: 4px 0 12px; }
+.confirm { border-color: var(--accent); }
+.confirm-list { list-style: none; margin: 0; padding: 0; }
+.confirm-list li { padding: 10px 0; border-top: 1px solid var(--line); }
+.confirm-list form { display: flex; gap: 8px; margin-top: 8px; }
+.confirm-list input { flex: 1; }
+.results { list-style: none; margin: 0; padding: 0; }
+.results li { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin: 0 0 10px; }
+.results .head { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.results .q { font-weight: 600; overflow-wrap: anywhere; }
+.results .mark { font-weight: 700; flex-shrink: 0; }
+.results .mark.right { color: var(--good); } .results .mark.wrong { color: var(--bad); }
+.results .mark.held, .results .mark.void { color: var(--muted); }
+.results .detail { font-size: 0.92rem; color: var(--muted); margin: 6px 0; }
+.results .confusing { font-size: 0.85rem; padding: 4px 0; }
+.group { margin: 16px 0 8px; }
+.group h2 { margin-bottom: 6px; }
+.group ul { list-style: none; margin: 0; padding: 0; }
+.group li { padding: 8px 0; border-top: 1px solid var(--line); font-size: 0.95rem; }
+.group li .std { font-weight: 650; }

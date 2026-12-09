@@ -64,8 +64,9 @@ export async function changeChild(sb, id, nickname, level) {
   return data[0];
 }
 
-// Deletes the child and every sheet, photo record and mark of theirs.
+// Deletes the child and every sheet, photo record and mark of theirs, and their crops.
 export async function removeChild(sb, id) {
+  await removeChildsCrops(sb, id);
   const { data, error } = await sb.from("children").delete().eq("id", id).select("id");
   if (error) throw new Error(friendly(error));
   if (!data.length) throw new Error("That child could not be found. Reload the page.");
@@ -83,7 +84,7 @@ export async function childSheets(sb, childId) {
 
 // Every child's sheets, without their contents: for the lists on the cards.
 export async function sheetSummaries(sb) {
-  const { data, error } = await sb.from("sheets").select("id, child_id, letter, made_at, papers(status)").order("made_at");
+  const { data, error } = await sb.from("sheets").select("id, child_id, letter, made_at, papers(id, status)").order("made_at");
   if (error) throw new Error(friendly(error));
   return data;
 }
@@ -123,6 +124,110 @@ export async function saveSheet(sb, childId, sheet) {
   });
   if (error) throw new Error(friendly(error));
   return data;
+}
+
+// ---------------------------------------------------------------- photographed papers
+
+// The family's sheet a photo's QR names, with its child and any papers; or null.
+export async function sheetForPayload(sb, payload) {
+  const { data, error } = await sb.from("sheets")
+    .select("id, letter, qr_payload, spec, child_id, children(nickname), papers(id, status, photo_path)")
+    .eq("qr_payload", payload).limit(1);
+  if (error) throw new Error(friendly(error));
+  return data[0] ?? null;
+}
+
+// Uploads a paper's crops into the family's private folder, then records the paper.
+// crops: { "<file name>": base64 PNG }. Returns the paper's id.
+export async function uploadPaper(sb, family, sheetId, crops) {
+  const folder = `${family}/${crypto.randomUUID()}`;
+  for (const [name, b64] of Object.entries(crops)) {
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    const { error } = await sb.storage.from("photos").upload(`${folder}/${name}`, bytes, { contentType: "image/png" });
+    if (error) {
+      await removeFolder(sb, folder);
+      throw new Error(`The photo could not be uploaded (${error.message}). Try again.`);
+    }
+  }
+  const { data, error } = await sb.from("papers")
+    .insert({ sheet_id: sheetId, photo_path: folder, done_on: new Date().toISOString().slice(0, 10) }).select("id").single();
+  if (error) {
+    await removeFolder(sb, folder);
+    throw new Error(friendly(error));
+  }
+  return data.id;
+}
+
+// The server reads the handwriting (option C). Returns the readings.
+export async function readAnswers(sb, paperId) {
+  const { data, error } = await sb.functions.invoke("read-answers", { body: { paper: paperId } });
+  if (error) {
+    let why = error.message;
+    try { why = (await error.context.json()).error ?? why; } catch {}
+    throw new Error(why);
+  }
+  return data.readings;
+}
+
+// A paper with its sheet, its child and its answers, in question order.
+export async function paperWithAnswers(sb, paperId) {
+  const { data, error } = await sb.from("papers")
+    .select("id, status, photo_path, done_on, sheet:sheets(id, letter, spec, child_id, children(nickname)), answers(*)")
+    .eq("id", paperId).single();
+  if (error) throw new Error(friendly(error));
+  data.answers.sort((a, b) => a.number - b.number);
+  return data;
+}
+
+export async function saveMarks(sb, paperId, marks) {
+  const { data, error } = await sb.rpc("save_marks", { paper: paperId, marks });
+  if (error) throw new Error(friendly(error));
+  return data;                          // "marked" or "to_confirm"
+}
+
+// What a held answer really says, as the parent reads it.
+export async function confirmAnswer(sb, paperId, number, text) {
+  const { data, error } = await sb.from("answers").update({ confirmed_reading: text.trim() })
+    .eq("paper_id", paperId).eq("number", number).select("number");
+  if (error) throw new Error(friendly(error));
+  if (!data.length) throw new Error("That answer could not be found. Reload the page.");
+}
+
+// "This question is confusing": it no longer counts, and the template is reported.
+export async function reportConfusing(sb, family, paper, number, note) {
+  const q = paper.sheet.spec.questions.find((x) => x.number === number) ?? {};
+  const { error } = await sb.from("answers").update({ voided: true }).eq("paper_id", paper.id).eq("number", number);
+  if (error) throw new Error(friendly(error));
+  const { error: e2 } = await sb.from("confusing_reports").insert({
+    family_id: family, sheet_id: paper.sheet.id, number, standard: q.standard ?? null,
+    template: q.template ?? null, note: (note ?? "").slice(0, 500) || null });
+  if (e2) throw new Error(friendly(e2));
+}
+
+// A short-lived link to show a crop from the private folder.
+export async function cropUrls(sb, folder, names) {
+  const { data, error } = await sb.storage.from("photos").createSignedUrls(names.map((n) => `${folder}/${n}`), 3600);
+  if (error) return {};
+  return Object.fromEntries(data.filter((d) => d.signedUrl).map((d) => [d.path.split("/").pop(), d.signedUrl]));
+}
+
+async function removeFolder(sb, folder) {
+  const { data } = await sb.storage.from("photos").list(folder, { limit: 100 });
+  if (data?.length) await sb.storage.from("photos").remove(data.map((f) => `${folder}/${f.name}`));
+}
+
+// A paper and its crops, so the sheet can be taken again.
+export async function deletePaper(sb, paper) {
+  if (paper.photo_path) await removeFolder(sb, paper.photo_path);
+  const { error } = await sb.from("papers").delete().eq("id", paper.id);
+  if (error) throw new Error(friendly(error));
+}
+
+// Every paper's crops for a child, before the child is removed (the database
+// removes their rows itself; files in storage are not rows).
+export async function removeChildsCrops(sb, childId) {
+  const { data } = await sb.from("sheets").select("papers(photo_path)").eq("child_id", childId);
+  for (const s of data ?? []) for (const p of s.papers) if (p.photo_path) await removeFolder(sb, p.photo_path);
 }
 
 // Supabase's messages, in words a parent can act on.

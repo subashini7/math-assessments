@@ -19,7 +19,10 @@ let sheetsOf = {};               // child id -> their sheets, oldest first (no c
 let signedInAs = null;          // the user whose screen is showing
 
 function show(section) {
-  for (const id of ["loading", "signed-out", "link-sent", "signed-in"]) $(id).hidden = id !== section;
+  for (const id of ["loading", "signed-out", "link-sent", "signed-in", "camera-view", "check-view", "paper-view", "progress-view"])
+    $(id).hidden = id !== section;
+  if (section !== "camera-view") stopCamera();
+  window.scrollTo(0, 0);
 }
 // Shows a message, or clears it. Only the error/ok styling changes: replacing the
 // whole class list once stripped "row-msg", the card could no longer find its
@@ -120,6 +123,7 @@ function childRow(child) {
   });
   li.querySelector(".remove").addEventListener("click", () => askRemove(child));
   li.querySelector(".next").addEventListener("click", (e) => nextSheet(child, li, e.currentTarget));
+  li.querySelector(".progress").addEventListener("click", () => openProgress(child));
   const toggle = li.querySelector(".sheets-toggle"), list = li.querySelector(".sheet-list");
   toggle.addEventListener("click", () => {
     list.hidden = !list.hidden;
@@ -193,11 +197,13 @@ function startPython() {
     showPython();
   };
 }
-function python(call, args) {
+// A call into bridge.py. A photo's pixels go as `bytes`, handed over, not copied.
+function python(call, args, bytes) {
   return new Promise((resolve, reject) => {
     const id = nextCall++;
     pending.set(id, { resolve, reject });
-    worker.postMessage({ id, call, args });
+    if (bytes) worker.postMessage({ id, call, args, bytes }, [bytes.buffer]);
+    else worker.postMessage({ id, call, args });
   });
 }
 function whenPythonReady() {
@@ -236,12 +242,18 @@ function fillSheets(li, child) {
   list.replaceChildren(...newestFirst.map((s) => {
     const item = document.createElement("li");
     item.innerHTML = '<span class="what"><span class="letter"></span> <span class="quiet small"></span></span>' +
-      '<span class="acts"><button class="again link">Print again</button>' +
+      '<span class="acts"><button class="results-link link" hidden>Results</button><button class="again link">Print again</button>' +
       '<a class="open" target="_blank" rel="noopener" hidden>Open</a><a class="download" hidden>Download</a></span>';
     item.querySelector(".letter").textContent = `Sheet ${s.letter}`;
     item.querySelector(".quiet").textContent =
       `${new Date(s.made_at).toLocaleDateString(undefined, { day: "numeric", month: "short" })} · ${data.sheetState(s)}`;
     item.querySelector(".again").addEventListener("click", (e) => printAgain(child, s, li, item, e.currentTarget));
+    const paper = s.papers.find((p) => p.status === "marked" || p.status === "to_confirm");
+    if (paper) {
+      const r = item.querySelector(".results-link");
+      r.hidden = false;
+      r.addEventListener("click", () => openPaper(paper.id));
+    }
     return item;
   }));
 }
@@ -369,3 +381,311 @@ sb.auth.onAuthStateChange((event, session) => {
     }
   }, 0);
 });
+
+// ============================================================ screens 3 to 7
+const REASONS = {
+  "failure": "went wrong before", "failure-prereq": "what it builds on", "failure-practice": "more practice",
+  "coverage": "never asked", "readiness": "ready for the next step", "review": "review",
+};
+// A question's text as printed, as plain text (never inserted as HTML)
+function plainText(html) {
+  return new DOMParser().parseFromString(String(html).replace(/<br\s*\/?>/gi, "\n"), "text/html").body.textContent;
+}
+const pngUrl = (b64) => `data:image/png;base64,${b64}`;
+
+for (const b of document.querySelectorAll(".back-to-children")) {
+  b.addEventListener("click", async () => {
+    show("signed-in");
+    await loadSummaries();
+    drawChildren();
+  });
+}
+
+// ------------------------------------------------------------ screen 3: the camera
+let stream = null, scanTimer = null, lastSeen = 0;
+const video = $("video"), scanCanvas = document.createElement("canvas");
+const scanCtx = scanCanvas.getContext("2d", { willReadFrequently: true });
+
+function live(kind, text) { $("live").className = `pill ${kind}`; $("live").textContent = text; }
+
+$("photograph").addEventListener("click", async () => {
+  show("camera-view");
+  say($("camera-msg"), "");
+  $("shutter").disabled = true;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: false,
+      video: { facingMode: { ideal: "environment" }, width: { ideal: 4032 }, height: { ideal: 3024 } } });
+  } catch (err) {
+    return say($("camera-msg"), err.name === "NotAllowedError"
+      ? "The camera was not allowed. Allow it for this site in the browser's settings, then try again."
+      : "No camera could be opened on this device.");
+  }
+  video.srcObject = stream;
+  await video.play().catch(() => {});
+  live("", "Looking for the QR code…");
+  scanTimer = setInterval(scan, 200);
+});
+
+function stopCamera() {
+  clearInterval(scanTimer); scanTimer = null;
+  if (stream) stream.getTracks().forEach((t) => t.stop());
+  stream = null;
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden) stopCamera(); });
+
+// A few times a second: is a practice sheet's QR in view, and is the phone flat?
+function scan() {
+  const w = video.videoWidth, h = video.videoHeight;
+  if (!w) return;
+  const s = Math.min(1, 960 / Math.max(w, h));
+  scanCanvas.width = Math.round(w * s); scanCanvas.height = Math.round(h * s);
+  scanCtx.drawImage(video, 0, 0, scanCanvas.width, scanCanvas.height);
+  const img = scanCtx.getImageData(0, 0, scanCanvas.width, scanCanvas.height);
+  const code = jsQR(img.data, img.width, img.height, { inversionAttempts: "dontInvert" });
+  const sheet = code && SheetCheck.parsePayload(code.data);
+  if (sheet) {
+    lastSeen = performance.now();
+    const tilted = SheetCheck.geometry(code, 1 / s).skew > SheetCheck.MAX_SKEW;
+    live(tilted ? "warn" : "good", tilted ? `Sheet ${sheet.test}: hold the phone flatter` : `Sheet ${sheet.test}: ready`);
+  } else if (performance.now() - lastSeen > 900) {
+    live("", code ? "That QR code is not a practice sheet" : "Looking for the QR code…");
+  }
+  $("shutter").disabled = performance.now() - lastSeen > 900;
+}
+
+let taken = null;        // { sheet, crops: {name: b64}, quality }
+
+$("shutter").addEventListener("click", async () => {
+  if (!stream) return;
+  $("shutter").disabled = true;
+  // The full frame, at most 2000 px, smoothed (as the step 4 page measured it)
+  const w = video.videoWidth, h = video.videoHeight, s = Math.min(1, 2000 / Math.max(w, h));
+  const c = document.createElement("canvas");
+  c.width = Math.round(w * s); c.height = Math.round(h * s);
+  const ctx = c.getContext("2d", { willReadFrequently: true });
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(video, 0, 0, c.width, c.height);
+  const frame = ctx.getImageData(0, 0, c.width, c.height);
+  // Its QR, read on a half-size copy
+  const s2 = Math.min(1, 1000 / Math.max(c.width, c.height));
+  const small = document.createElement("canvas");
+  small.width = Math.round(c.width * s2); small.height = Math.round(c.height * s2);
+  const sctx = small.getContext("2d", { willReadFrequently: true });
+  sctx.imageSmoothingEnabled = true; sctx.imageSmoothingQuality = "high";
+  sctx.drawImage(c, 0, 0, small.width, small.height);
+  const d = sctx.getImageData(0, 0, small.width, small.height);
+  const code = jsQR(d.data, d.width, d.height, { inversionAttempts: "attemptBoth" });
+  if (!code || !SheetCheck.parsePayload(code.data)) {
+    $("shutter").disabled = false;
+    return say($("camera-msg"), "The QR code could not be read in that photo. Hold still and try again.");
+  }
+  const L = code.location, pts = [L.topLeftCorner, L.topRightCorner, L.bottomRightCorner, L.bottomLeftCorner];
+  const centre = [pts.reduce((a, p) => a + p.x, 0) / 4 / s2, pts.reduce((a, p) => a + p.y, 0) / 4 / s2];
+  stopCamera();
+  await checkPhoto(code.data, centre, frame);
+});
+
+$("retake").addEventListener("click", () => $("photograph").click());
+
+// The crops of the photo, made here, shown before anything is sent
+async function checkPhoto(payload, centre, frame) {
+  show("check-view");
+  $("send").hidden = true;
+  $("crops").replaceChildren();
+  say($("check-msg"), "");
+  $("check-title").textContent = "Checking the photo…";
+  $("check-status").textContent = "";
+  try {
+    const sheet = await data.sheetForPayload(sb, payload);
+    if (!sheet) throw new Error("This sheet is not one of your children's sheets. Only sheets made in this app can be marked here.");
+    $("check-title").textContent = `Sheet ${sheet.letter} · ${sheet.children.nickname}`;
+    if (!pyReady) $("check-status").textContent = "Getting the sheet maker ready…";
+    await whenPythonReady();
+    if (pyFailed) throw new Error(`The sheet maker could not start: ${pyFailed}. Reload the page to try again.`);
+    $("check-status").textContent = "Cutting out the answers…";
+    const got = await python("crop_photo", { width: frame.width, height: frame.height, spec: sheet.spec, payload, centre },
+      frame.data);
+    $("check-status").textContent = "";
+    if (!got.ok) throw new Error(got.reason);
+    const crops = {};
+    for (const [id, b64] of Object.entries(got.answers)) crops[`${id}.png`] = b64;
+    for (const [id, b64] of Object.entries(got.working)) crops[`${id}_working.png`] = b64;
+    taken = { sheet, crops };
+    $("crops").replaceChildren(...sheet.spec.questions.map((q) => {
+      const f = document.createElement("figure");
+      f.innerHTML = '<figcaption></figcaption><img alt="">';
+      f.querySelector("figcaption").textContent = `${q.number}`;
+      f.querySelector("img").src = pngUrl(got.answers[q.id]);
+      f.querySelector("img").alt = `Answer ${q.number}`;
+      return f;
+    }));
+    const before = sheet.papers.filter((p) => p.status !== "cannot_crop");
+    $("check-status").textContent = "Check every answer is in its box, then send it." +
+      (before.length ? ` Sheet ${sheet.letter} was photographed before; sending this replaces it.` : "");
+    $("send").hidden = false;
+  } catch (err) {
+    say($("check-msg"), err.message);
+  }
+}
+
+$("send").addEventListener("click", async () => {
+  if (!taken) return;
+  const { sheet, crops } = taken;
+  $("send").disabled = true; $("retake").disabled = true;
+  const status = $("check-status");
+  try {
+    for (const p of sheet.papers) await data.deletePaper(sb, p);     // a retake replaces the last one
+    status.textContent = "Sending the answers…";
+    const paperId = await data.uploadPaper(sb, family, sheet.id, crops);
+    status.textContent = "Reading the handwriting. This takes about a minute…";
+    await data.readAnswers(sb, paperId);
+    status.textContent = "Marking…";
+    await markAndSave(paperId);
+    const local = {};
+    for (const [name, b64] of Object.entries(crops)) local[name] = pngUrl(b64);
+    taken = null;
+    await openPaper(paperId, local);
+  } catch (err) {
+    say($("check-msg"), err.message);
+  } finally {
+    $("send").disabled = false; $("retake").disabled = false;
+  }
+});
+
+// ------------------------------------------------------------ marking, on this device
+async function markAndSave(paperId) {
+  await whenPythonReady();
+  if (pyFailed) throw new Error(`The sheet maker could not start: ${pyFailed}. Reload the page to try again.`);
+  const paper = await data.paperWithAnswers(sb, paperId);
+  const marks = await python("mark_answers", { spec: paper.sheet.spec, answers: paper.answers });
+  return await data.saveMarks(sb, paperId, marks);
+}
+
+// ------------------------------------------------------------ screens 4, 5, 7: the results
+async function openPaper(paperId, localCrops = null) {
+  show("paper-view");
+  say($("paper-msg"), "");
+  $("paper-title").textContent = "Loading…";
+  $("results").replaceChildren();
+  $("to-confirm").hidden = true;
+  let paper;
+  try {
+    paper = await data.paperWithAnswers(sb, paperId);
+  } catch (err) {
+    return say($("paper-msg"), err.message);
+  }
+  const qs = paper.sheet.spec.questions;
+  const crops = localCrops ?? await data.cropUrls(sb, paper.photo_path, qs.map((q) => `${q.id}.png`));
+  const byNumber = Object.fromEntries(paper.answers.map((a) => [a.number, a]));
+  $("paper-title").textContent = `Sheet ${paper.sheet.letter} · ${paper.sheet.children.nickname}`;
+  const counted = paper.answers.filter((a) => !a.voided && a.right !== null);
+  const held = paper.answers.filter((a) => !a.sure && a.confirmed_reading === null && !a.voided);
+  $("paper-score").textContent = `${counted.filter((a) => a.right).length} of ${counted.length} right` +
+    (held.length ? ` · ${held.length} to check` : "");
+
+  // Screen 4: the answers held for a person, with the likely reading filled in
+  $("to-confirm").hidden = held.length === 0;
+  $("confirm-list").replaceChildren(...held.map((a) => {
+    const q = qs.find((x) => x.number === a.number);
+    const li = document.createElement("li");
+    li.innerHTML = '<div class="q"></div><img alt=""><form><input required><button class="primary">Confirm</button></form><p class="msg"></p>';
+    li.querySelector(".q").textContent = `${a.number}. ${plainText(q.text)}`;
+    if (crops[`${q.id}.png`]) li.querySelector("img").src = crops[`${q.id}.png`]; else li.querySelector("img").remove();
+    const input = li.querySelector("input");
+    input.value = a.reading ?? "";
+    input.setAttribute("aria-label", `What answer ${a.number} says`);
+    li.querySelector("form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        await busy(e.submitter, async () => {
+          await data.confirmAnswer(sb, paper.id, a.number, input.value);
+          await markAndSave(paper.id);
+        });
+        await openPaper(paper.id, localCrops);
+      } catch (err) {
+        say(li.querySelector(".msg"), err.message);
+      }
+    });
+    return li;
+  }));
+
+  // Screen 5: every question, with what was read and what went wrong
+  $("results").replaceChildren(...qs.map((q) => {
+    const a = byNumber[q.number] ?? {};
+    const li = document.createElement("li");
+    li.innerHTML = '<div class="head"><span class="q"></span><span class="mark"></span></div><img alt=""><div class="detail"></div>' +
+      '<button class="link confusing">This question is confusing</button><p class="msg"></p>';
+    li.querySelector(".q").textContent = `${q.number}. ${plainText(q.text)}`;
+    const mark = li.querySelector(".mark");
+    const isHeld = !a.sure && a.confirmed_reading === null && !a.voided;
+    [mark.textContent, mark.className] = a.voided ? ["not counted", "mark void"] : isHeld ? ["to check", "mark held"]
+      : a.right ? ["✓ right", "mark right"] : ["✗ wrong", "mark wrong"];
+    if (crops[`${q.id}.png`]) li.querySelector("img").src = crops[`${q.id}.png`]; else li.querySelector("img").remove();
+    const read = a.confirmed_reading ?? a.reading;
+    const lines = [`Read: ${read === "" || read == null ? "(blank)" : read}`, `Expected: ${plainText(q.answer)}`];
+    if (a.right === false && !a.voided) lines.push(a.diagnosis && a.diagnosis !== "-> send working to model"
+      ? `What went wrong: ${a.diagnosis}` : "What went wrong: not worked out yet.");
+    if (a.voided) lines.push("Marked as confusing, so it does not count.");
+    li.querySelector(".detail").textContent = lines.join(" · ");
+    const confusing = li.querySelector(".confusing");
+    if (a.voided) confusing.remove();
+    else confusing.addEventListener("click", async () => {
+      // Screen 7: the question no longer counts, and its template is reported
+      if (!confirm(`Mark question ${q.number} as confusing? It will not count towards the record, and the question will be reported so it can be fixed.`)) return;
+      try {
+        await data.reportConfusing(sb, family, paper, q.number, "");
+        await markAndSave(paper.id);
+        await openPaper(paper.id, localCrops);
+      } catch (err) {
+        say(li.querySelector(".msg"), err.message);
+      }
+    });
+    return li;
+  }));
+}
+
+// ------------------------------------------------------------ screen 6: progress
+async function openProgress(child) {
+  show("progress-view");
+  $("progress-title").textContent = `${child.nickname}'s progress`;
+  $("progress-body").replaceChildren();
+  const status = $("progress-status");
+  status.className = "quiet small";
+  status.textContent = pyReady ? "Working it out…" : "Getting the sheet maker ready…";
+  try {
+    await whenPythonReady();
+    if (pyFailed) throw new Error(`The sheet maker could not start: ${pyFailed}. Reload the page to try again.`);
+    status.textContent = "Working it out…";
+    const sheets = await data.childSheets(sb, child.id);
+    const pr = await python("progress", { level: child.level, ...data.forPython(sheets) });
+    status.textContent = pr.standards.length
+      ? `${data.levelName(child.level)}: ${pr.grade_tried} of ${pr.grade_total} standards tried so far.`
+      : "Nothing marked yet. Photograph a finished sheet to start the record.";
+    const group = (title, rows, line) => {
+      if (!rows.length) return null;
+      const d = document.createElement("div");
+      d.className = "group";
+      d.innerHTML = "<h2></h2><ul></ul>";
+      d.querySelector("h2").textContent = title;
+      d.querySelector("ul").replaceChildren(...rows.map((r) => {
+        const li = document.createElement("li");
+        li.innerHTML = '<span class="std"></span> <span class="txt"></span>';
+        li.querySelector(".std").textContent = r.standard;
+        li.querySelector(".txt").textContent = line(r);
+        return li;
+      }));
+      return d;
+    };
+    const by = (st) => pr.standards.filter((r) => st.includes(r.status));
+    $("progress-body").replaceChildren(...[
+      group("Needs work", by(["weak", "shaky"]), (r) => `${r.skill ?? ""} · ${r.right} right, ${r.wrong} wrong` +
+        (r.why_wrong.length ? ` · ${r.why_wrong.join("; ")}` : "")),
+      group("Going well", by(["ok"]), (r) => `${r.skill ?? ""} · ${r.right} right` + (r.wrong ? `, ${r.wrong} wrong` : "")),
+      group("Mastered", by(["mastered"]), (r) => r.skill ?? ""),
+      group("The next sheet will ask about", pr.next, (r) => `${REASONS[r.reason] ?? r.reason} · ${r.why}`),
+    ].filter(Boolean));
+  } catch (err) {
+    status.className = "msg error";
+    status.textContent = err.message;
+  }
+}

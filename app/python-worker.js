@@ -1,7 +1,9 @@
 // Python for the app, in a background worker so the page stays responsive while it
 // loads (about 10 s on an older phone, less once cached) and while it works.
 //
-// Messages in:  { id, call: "next_sheets" | "sheet_pdf", args: {...} }
+// Messages in:  { id, call: a function in bridge.py, args: {...}, bytes? }. A photo's
+//               pixels come as `bytes` (a transferred buffer, not JSON) and reach
+//               the function as its `pixels` argument.
 // Messages out: { stage: "..." } while loading, then { ready: true } or { failed: "..." };
 //               { id, result } or { id, error } for each call.
 // A module worker, loading Pyodide's module build: importScripts of pyodide.js
@@ -42,8 +44,11 @@ os.chdir("/code"); sys.path.insert(0, "/code")
 import bridge, templates
 templates.load()
 
-def call(name, args):
-    return json.dumps(getattr(bridge, name)(**json.loads(args)))
+def call(name, args, with_bytes=False):
+    kwargs = json.loads(args)
+    if with_bytes:
+        kwargs["pixels"] = _bytes.to_py()
+    return json.dumps(getattr(bridge, name)(**kwargs))
 `);
     postMessage({ ready: true });
   } catch (e) {
@@ -53,11 +58,13 @@ def call(name, args):
 const ready = start();
 
 self.onmessage = async ({ data }) => {
-  const { id, call, args } = data;
+  const { id, call, args, bytes } = data;
   await ready;
   try {
     if (!py) throw new Error("Python did not load");
-    const out = py.globals.get("call")(call, JSON.stringify(args));
+    if (bytes) py.globals.set("_bytes", bytes);
+    const out = py.globals.get("call")(call, JSON.stringify(args), !!bytes);
+    if (bytes) py.globals.delete("_bytes");
     postMessage({ id, result: JSON.parse(out) });
   } catch (e) {
     postMessage({ id, error: String(e.message || e).split("\n").filter(Boolean).slice(-1)[0] });

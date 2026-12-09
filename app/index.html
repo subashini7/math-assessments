@@ -48,6 +48,7 @@
     <!-- Signed in -->
     <section id="signed-in" hidden>
       <h1>Your children</h1>
+      <button id="photograph" class="primary wide">Photograph a finished sheet</button>
       <p id="py-status" class="quiet small" role="status"></p>
       <p id="children-msg" class="msg" role="status"></p>
       <ul id="children" class="children"></ul>
@@ -72,6 +73,52 @@
 
     </section>
 
+    <!-- Screen 3: photograph a finished sheet -->
+    <section id="camera-view" hidden>
+      <button class="link back-to-children">← Back</button>
+      <h1>Photograph a finished sheet</h1>
+      <p class="quiet small">Lay the sheet flat in good light, with the whole page in the frame. Take photo turns on once the sheet's QR code is seen.</p>
+      <div class="viewfinder">
+        <video id="video" playsinline muted autoplay></video>
+        <div id="live" class="pill">Starting the camera…</div>
+      </div>
+      <button id="shutter" class="primary wide" disabled>Take photo</button>
+      <p id="camera-msg" class="msg" role="status"></p>
+    </section>
+
+    <!-- The crops of the photo just taken, before they are sent -->
+    <section id="check-view" hidden>
+      <h1 id="check-title"></h1>
+      <p id="check-status" class="quiet small" role="status"></p>
+      <p id="check-msg" class="msg" role="status"></p>
+      <div id="crops" class="crops"></div>
+      <div class="actions spread">
+        <button id="retake" class="secondary">Take again</button>
+        <button id="send" class="primary" hidden>Send for marking</button>
+      </div>
+    </section>
+
+    <!-- Screens 4, 5 and 7: results, answers to confirm, "this question is confusing" -->
+    <section id="paper-view" hidden>
+      <button class="link back-to-children">← All children</button>
+      <h1 id="paper-title"></h1>
+      <p id="paper-score" class="score"></p>
+      <p id="paper-msg" class="msg" role="status"></p>
+      <div id="to-confirm" class="card confirm" hidden>
+        <h2>Please check these</h2>
+        <p class="quiet small">The handwriting was not clear. Write what the answer box says, or keep the reading if it is right.</p>
+        <ul id="confirm-list" class="confirm-list"></ul>
+      </div>
+      <ol id="results" class="results"></ol>
+    </section>
+
+    <!-- Screen 6: progress -->
+    <section id="progress-view" hidden>
+      <button class="link back-to-children">← All children</button>
+      <h1 id="progress-title"></h1>
+      <p id="progress-status" class="quiet small" role="status"></p>
+      <div id="progress-body"></div>
+    </section>
   </main>
 
   <dialog id="confirm-remove">
@@ -95,6 +142,7 @@
         </div>
         <div class="buttons">
           <button class="next primary">Next sheet</button>
+          <button class="progress secondary">Progress</button>
           <button class="edit secondary">Edit</button>
           <button class="remove link danger-text">Remove</button>
         </div>
@@ -126,6 +174,9 @@
     </li>
   </template>
 
+  <!-- The camera page's QR reader and checks (classic scripts: jsQR, SheetCheck) -->
+  <script src="../camera/js/vendor/jsQR.js"></script>
+  <script src="../camera/js/sheet-check.js"></script>
   <script type="module" src="main.js"></script>
 </body>
 </html>
