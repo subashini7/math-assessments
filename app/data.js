@@ -40,7 +40,7 @@ export async function startFamily(sb) {
 }
 
 export async function listChildren(sb) {
-  const { data, error } = await sb.from("children").select("id, nickname, level, created_at").order("created_at");
+  const { data, error } = await sb.from("children").select("id, nickname, level, created_at, ask_again").order("created_at");
   if (error) throw new Error(friendly(error));
   return data;
 }

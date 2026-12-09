@@ -181,9 +181,12 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
 .results .verdict.right { color: var(--good); } .results .verdict.wrong { color: var(--bad); }
 .results .verdict.held, .results .verdict.void { color: var(--muted); }
 .results .detail { font-size: 0.92rem; color: var(--muted); margin: 6px 0; }
-.results .confusing { font-size: 0.85rem; padding: 4px 0; }
+.results .report { font-size: 0.85rem; padding: 4px 0; }
 .group { margin: 16px 0 8px; }
 .group h2 { margin-bottom: 6px; }
 .group ul { list-style: none; margin: 0; padding: 0; }
 .group li { padding: 8px 0; border-top: 1px solid var(--line); font-size: 0.95rem; }
 .group li .std { font-weight: 650; }
+#report .choice { padding: 12px 0; border-top: 1px solid var(--line); }
+#report .choice p { margin: 0 0 8px; }
+#report .choice input { margin: 8px 0; }

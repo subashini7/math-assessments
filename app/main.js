@@ -279,9 +279,10 @@ async function printAgain(child, summary, li, item, button) {
     await whenPythonReady();
     if (pyFailed) throw new Error(`The sheet maker could not start: ${pyFailed}. Reload the page to try again.`);
     const s = await data.sheetToReprint(sb, summary.id);
-    // The name printed on it then, in case the child has been renamed since
+    // The name printed on it then (none, on sheets printed without one), so the QR
+    // matches the paper even if the child has been renamed since
     const got = await python("sheet_pdf", { letter: s.letter, questions: s.questions,
-      nickname: s.spec.student ?? child.nickname, side: s.spec.side ?? 40 });
+      nickname: s.spec.student ?? null, side: s.spec.side ?? 40 });
     if (got.qr_payload !== s.qr_payload) throw new Error(`Sheet ${s.letter} would not print the same as before, so it was not printed.`);
     const url = pdfUrl(got.pdf);
     const open = item.querySelector(".open"), dl = item.querySelector(".download");
@@ -327,7 +328,8 @@ async function nextSheet(child, li, button) {
     if (pyFailed) throw new Error(`The sheet maker could not start: ${pyFailed}. Reload the page to try again.`);
     button.textContent = "Making…";
     const saved = await data.childSheets(sb, child.id);
-    const got = await python("next_sheets", { level: child.level, nickname: child.nickname, how_many: 1, ...data.forPython(saved) });
+    const got = await python("next_sheets", { level: child.level, nickname: child.nickname, how_many: 1,
+      again: child.ask_again ?? [], ...data.forPython(saved) });
     if (got.short) throw new Error(got.short);
     const sheet = got.sheets[0];
     await data.saveSheet(sb, child.id, sheet);
@@ -614,7 +616,7 @@ async function openPaper(paperId, localCrops = null) {
     const a = byNumber[q.number] ?? {};
     const li = document.createElement("li");
     li.innerHTML = '<div class="head"><span class="q"></span><span class="verdict"></span></div><img alt=""><div class="detail"></div>' +
-      '<button class="link confusing">This question is confusing</button><p class="msg"></p>';
+      '<button class="link report">Report a problem</button><p class="msg"></p>';
     li.querySelector(".q").textContent = `${q.number}. ${plainText(q.text)}`;
     // "verdict", not "mark": .mark is the logo in the header, a 28px navy square
     const mark = li.querySelector(".verdict");
@@ -626,20 +628,34 @@ async function openPaper(paperId, localCrops = null) {
     const lines = [`Read: ${read === "" || read == null ? "(blank)" : read}`, `Expected: ${plainText(q.answer)}`];
     if (a.right === false && !a.voided) lines.push(a.diagnosis && a.diagnosis !== "-> send working to model"
       ? `What went wrong: ${a.diagnosis}` : "What went wrong: not worked out yet.");
-    if (a.voided) lines.push("Marked as confusing, so it does not count.");
+    if (a.voided) lines.push("Reported as unclear, so it does not count.");
     li.querySelector(".detail").textContent = lines.join(" · ");
-    const confusing = li.querySelector(".confusing");
-    if (a.voided) confusing.remove();
-    else confusing.addEventListener("click", async () => {
-      // Screen 7: the question no longer counts, and its template is reported
-      if (!confirm(`Mark question ${q.number} as confusing? It will not count towards the record, and the question will be reported so it can be fixed.`)) return;
-      try {
-        await data.reportConfusing(sb, family, paper, q.number, "");
-        await markAndSave(paper.id);
-        await openPaper(paper.id, localCrops);
-      } catch (err) {
-        say(li.querySelector(".msg"), err.message);
-      }
+    // Screen 7, made plain: "Report a problem" asks which. A wrong reading is
+    // corrected and marked again; an unclear question stops counting and is reported.
+    const report = li.querySelector(".report");
+    if (a.voided) report.remove();
+    else report.addEventListener("click", () => {
+      const d = $("report");
+      $("report-number").textContent = q.number;
+      $("report-reading").value = read ?? "";
+      d.returnValue = "";
+      d.onclose = async () => {
+        try {
+          if (d.returnValue === "reading") {
+            const text = $("report-reading").value;
+            if (!text.trim() && text !== "") return;
+            await data.confirmAnswer(sb, paper.id, q.number, text);
+          } else if (d.returnValue === "unclear") {
+            await data.reportConfusing(sb, family, paper, q.number, "");
+          } else return;
+          await markAndSave(paper.id);
+          await openPaper(paper.id, localCrops);
+        } catch (err) {
+          say(li.querySelector(".msg"), err.message);
+        }
+      };
+      d.showModal();
+      $("report-reading").focus();
     });
     return li;
   }));
@@ -658,7 +674,7 @@ async function openProgress(child) {
     if (pyFailed) throw new Error(`The sheet maker could not start: ${pyFailed}. Reload the page to try again.`);
     status.textContent = "Working it out…";
     const sheets = await data.childSheets(sb, child.id);
-    const pr = await python("progress", { level: child.level, ...data.forPython(sheets) });
+    const pr = await python("progress", { level: child.level, again: child.ask_again ?? [], ...data.forPython(sheets) });
     status.textContent = pr.standards.length
       ? `${data.levelName(child.level)}: ${pr.grade_tried} of ${pr.grade_total} standards tried so far.`
       : "Nothing marked yet. Photograph a finished sheet to start the record.";

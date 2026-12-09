@@ -132,6 +132,22 @@
     </form>
   </dialog>
 
+  <dialog id="report">
+    <form method="dialog">
+      <h2>Report a problem with question <span id="report-number"></span></h2>
+      <div class="choice">
+        <label for="report-reading"><strong>The reading is wrong.</strong> What does the answer box say?</label>
+        <input id="report-reading" autocomplete="off" />
+        <button value="reading" class="primary">Mark it again</button>
+      </div>
+      <div class="choice">
+        <p><strong>The question is unclear.</strong> It will not count, and it will be fixed.</p>
+        <button value="unclear" class="secondary">Do not count it</button>
+      </div>
+      <div class="actions"><button value="cancel" class="link">Cancel</button></div>
+    </form>
+  </dialog>
+
   <template id="child-row">
     <li class="child card">
       <div class="view">

@@ -52,12 +52,15 @@ def papers_from_db(sheets, papers, answers):
                 "needs_review": held, "confirmed": not held,
                 **({"voided": True} if voided else {}),
             })
+        # The time it was photographed, for ordering papers done on the same day (the
+        # import keeps the camera's time; the app records the upload's)
         out.append({"paper": sheet["letter"], "test_id": sheet["letter"], "route": "qr-crops",
-                    "date": p.get("done_on") or (p.get("created_at") or "")[:10], "questions": qs})
+                    "date": p.get("done_on") or (p.get("created_at") or "")[:10],
+                    "taken": (p.get("created_at") or "")[11:19] or None, "questions": qs})
     return out
 
 
-def next_sheets(level, nickname, sheets, papers, answers, how_many=1, seed=None):
+def next_sheets(level, nickname, sheets, papers, answers, how_many=1, seed=None, again=None):
     """The next `how_many` sheets for a child: plan, fill and draw, as new_sheet.py
     and make_tests.py do on the computer.
 
@@ -65,16 +68,18 @@ def next_sheets(level, nickname, sheets, papers, answers, how_many=1, seed=None)
     "questions" (the question bodies). Returns {"sheets": [...], "unmarked": [...],
     "short": None or why the plan ran short}, each sheet with its letter, seed,
     qr_payload, spec, questions (to save), a plain list for the preview, and the
-    PDF as base64."""
+    PDF as base64. `again` is the child's ask-again list (see skills.ask_again)."""
     seed = seed if seed is not None else random.SystemRandom().randrange(10 ** 9)
     marked = papers_from_db(sheets, papers, answers)
-    planned = core.plan(marked, level, how_many)
+    planned = core.plan(marked, level, how_many, again=again)
     if len(planned["picks"]) < core.QUESTIONS_PER_SHEET * how_many:
         return {"sheets": [], "unmarked": [], "short": (
             f"Only {len(planned['picks'])} things to ask about have questions written for them; "
             f"{core.QUESTIONS_PER_SHEET * how_many} are needed.")}
     done = {p["test_id"] for p in marked}
-    made = [s["questions"] for s in sheets if s.get("questions")]
+    # Only sheets made from templates: a sheet written by hand has no template to
+    # count, and new_sheet.py on the computer looks only at those too
+    made = [s["questions"] for s in sheets if s.get("questions") and all(q.get("template") for q in s["questions"])]
     used = {s["letter"] for s in sheets}
     out = []
     for letter, qs in core.fill(planned, how_many, made, used, seed):
@@ -134,17 +139,17 @@ def mark_answers(spec, answers):
             for q in paper["questions"]]
 
 
-def progress(level, sheets, papers, answers):
+def progress(level, sheets, papers, answers, again=None):
     """What the record says, for the progress screen: each standard asked, with its
     status and counts; how much of the child's grade has been tried; and what the
     next sheet would ask about, and why."""
     marked = papers_from_db(sheets, papers, answers)
-    rec = skills.record(marked)
+    rec = skills.record(marked, again)
     rows = [{"standard": code, "status": skills.status(r), "right": r["right"], "wrong": r["wrong"],
              "skill": r.get("description"), "why_wrong": list(dict.fromkeys(r["diagnoses"]))[-2:]}
             for code, r in sorted(rec.items())]
     cover = skills.coverage(rec, level) or []
-    nxt = core.plan(marked, level, 1)
+    nxt = core.plan(marked, level, 1, again=again)
     return {"standards": rows,
             "grade_total": len(cover), "grade_tried": sum(1 for c in cover if c["n"]),
             "next": [{"standard": p["standard"], "reason": p["reason"], "why": p["why"]} for p in nxt["picks"]]}
