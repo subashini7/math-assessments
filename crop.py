@@ -30,12 +30,13 @@ class CannotCrop(Exception):
     what to do ("-> ask for retake")."""
 
 
-def find_boxes(img, close=0):
+def find_boxes(img, close=0, contrast=15):
     """Answer box candidates: thick-bordered rectangles 2.2 to 7 times as wide as
     tall, one per box, in the dominant size group. `close` > 0 first bridges gaps
-    in the borders up to that many pixels wide."""
+    in the borders up to that many pixels wide. A lower `contrast` takes fainter
+    lines for ink: what a soft, out-of-focus photo needs."""
     g = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-    th = cv2.adaptiveThreshold(g, 255, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_BINARY_INV, 31, 15)
+    th = cv2.adaptiveThreshold(g, 255, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_BINARY_INV, 31, contrast)
     if close:
         th = cv2.morphologyEx(th, cv2.MORPH_CLOSE, np.ones((close, close), np.uint8))
     cnts, _ = cv2.findContours(th, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
@@ -71,7 +72,13 @@ def _long_edge_angle(b):
 # with a gap is not a closed rectangle: a sheet a newer phone photographed showed 4
 # of its 10 boxes. Closing the gaps found 9 or 10. Tried only after the photo has
 # failed as it is, so a photo that crops is never changed by it.
-CLOSE_GAPS = (3, 5)
+#
+# An out-of-focus photo blurs the borders into the paper instead: one showed 3
+# boxes, and taking fainter lines for ink found 9. Tried last.
+#
+# Each later look is (gaps closed up to, contrast). Every one goes through every
+# check, so a look that finds the wrong boxes is refused, not cropped.
+LOOKS = ((3, 15), (5, 15), (0, 10), (5, 10), (0, 7), (5, 7))
 
 
 def crop(img, spec, qr_centre, decoded=True, log=lambda *a: None):
@@ -82,9 +89,10 @@ def crop(img, spec, qr_centre, decoded=True, log=lambda *a: None):
     try:
         return _crop(img, spec, qr_centre, decoded, log, find_boxes(img))
     except CannotCrop as first:
-        for k in CLOSE_GAPS:
-            boxes = find_boxes(img, close=k)
-            log(f"{first}; looking again with gaps of up to {k} pixels in the box borders closed")
+        for k, c in LOOKS:
+            boxes = find_boxes(img, close=k, contrast=c)
+            log(f"{first}; looking again" + (f" with gaps of up to {k} pixels in the box borders closed" if k else "")
+                + (f"{' and' if k else ''} fainter lines taken for ink (contrast {c})" if c != 15 else ""))
             try:
                 return _crop(img, spec, qr_centre, decoded, log, boxes)
             except CannotCrop:
