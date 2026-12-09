@@ -666,6 +666,7 @@ async function openProgress(child) {
   show("progress-view");
   $("progress-title").textContent = `${child.nickname}'s progress`;
   $("progress-body").replaceChildren();
+  $("progress-pictures").hidden = true;
   const status = $("progress-status");
   status.className = "quiet small";
   status.textContent = pyReady ? "Working it out…" : "Getting the sheet maker ready…";
@@ -674,7 +675,18 @@ async function openProgress(child) {
     if (pyFailed) throw new Error(`The sheet maker could not start: ${pyFailed}. Reload the page to try again.`);
     status.textContent = "Working it out…";
     const sheets = await data.childSheets(sb, child.id);
-    const pr = await python("progress", { level: child.level, again: child.ask_again ?? [], ...data.forPython(sheets) });
+    const args = { level: child.level, again: child.ask_again ?? [], ...data.forPython(sheets) };
+    const pr = await python("progress", args);
+    // The pictures graph.py draws on the computer, shown as images (never as markup)
+    if (pr.standards.length) {
+      const pics = await python("progress_svg", args);
+      const svgUrl = (text) => URL.createObjectURL(new Blob([text], { type: "image/svg+xml" }));
+      const byGrade = svgUrl(pics.by_grade);
+      $("by-grade").src = byGrade;
+      $("by-grade-link").href = byGrade;
+      $("dependencies-link").href = svgUrl(pics.dependencies);
+      $("progress-pictures").hidden = false;
+    }
     status.textContent = pr.standards.length
       ? `${data.levelName(child.level)}: ${pr.grade_tried} of ${pr.grade_total} standards tried so far.`
       : "Nothing marked yet. Photograph a finished sheet to start the record.";
@@ -694,12 +706,19 @@ async function openProgress(child) {
       return d;
     };
     const by = (st) => pr.standards.filter((r) => st.includes(r.status));
-    $("progress-body").replaceChildren(...[
+    // The next sheet first; the skill-by-skill lists folded away under the picture
+    const details = document.createElement("details");
+    details.className = "skill-lists";
+    details.innerHTML = "<summary>Skill by skill</summary>";
+    details.append(...[
       group("Needs work", by(["weak", "shaky"]), (r) => `${r.skill ?? ""} · ${r.right} right, ${r.wrong} wrong` +
         (r.why_wrong.length ? ` · ${r.why_wrong.join("; ")}` : "")),
       group("Going well", by(["ok"]), (r) => `${r.skill ?? ""} · ${r.right} right` + (r.wrong ? `, ${r.wrong} wrong` : "")),
       group("Mastered", by(["mastered"]), (r) => r.skill ?? ""),
+    ].filter(Boolean));
+    $("progress-body").replaceChildren(...[
       group("The next sheet will ask about", pr.next, (r) => `${REASONS[r.reason] ?? r.reason} · ${r.why}`),
+      pr.standards.length ? details : null,
     ].filter(Boolean));
   } catch (err) {
     status.className = "msg error";

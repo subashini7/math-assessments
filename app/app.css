@@ -190,3 +190,7 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
 #report .choice { padding: 12px 0; border-top: 1px solid var(--line); }
 #report .choice p { margin: 0 0 8px; }
 #report .choice input { margin: 8px 0; }
+.graph { width: 100%; height: auto; display: block; border: 1px solid var(--line); border-radius: 8px; background: #fff; margin: 8px 0; }
+#progress-pictures .secondary-link { margin: 4px 0 8px; }
+.skill-lists { margin-top: 16px; }
+.skill-lists summary { cursor: pointer; font-weight: 650; padding: 8px 0; }

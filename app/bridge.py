@@ -9,6 +9,7 @@ import html
 import random
 
 import core
+import graph
 import mark
 import sheetlib
 import skills
@@ -153,3 +154,12 @@ def progress(level, sheets, papers, answers, again=None):
     return {"standards": rows,
             "grade_total": len(cover), "grade_tried": sum(1 for c in cover if c["n"]),
             "next": [{"standard": p["standard"], "reason": p["reason"], "why": p["why"]} for p in nxt["picks"]]}
+
+
+def progress_svg(level, sheets, papers, answers, again=None):
+    """The record as pictures, the same graph.py draws on the computer
+    (cache/graph_by_grade.svg and cache/graph.svg): by grade, which fits a
+    screen, and the wide dependency view."""
+    marked = papers_from_db(sheets, papers, answers)
+    rec, comp = skills.record(marked, again), skills.component_record(marked)
+    return {"by_grade": graph.to_svg_by_grade(rec, comp, grades=(level,)), "dependencies": graph.to_svg(rec, comp)}
