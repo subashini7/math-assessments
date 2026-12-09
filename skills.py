@@ -21,6 +21,21 @@ import students
 HERE = Path(__file__).parent
 
 
+def done_order(paper):
+    """When a paper was done, for putting papers in order: the date, then the time
+    the camera page wrote into the photo's file name (Test_X_h..._20261030-144923),
+    or the time the app recorded, then the sheet's letter. Papers done on the same
+    day used to be taken in the order of their file names, which are hashes: two
+    sheets photographed eleven seconds apart (AR right, AT wrong, the same skill)
+    came out the wrong way round, and a weak skill was counted as mastered. Noon
+    when no time is known, so the computer and the app agree."""
+    import re
+    m = re.search(r"_\d{8}-(\d{2})(\d{2})(\d{2})", str(paper.get("paper") or ""))
+    taken = paper.get("taken") or (f"{m[1]}:{m[2]}:{m[3]}" if m else "12:00:00")
+    letter = str(paper.get("test_id") or "")
+    return (paper.get("date") or "", taken, len(letter), letter)
+
+
 def load_papers(who=None):
     """Every marked paper of a student (the one this run is for by default)."""
     folder = (who or students.current()).papers
@@ -42,7 +57,7 @@ def component_record(papers):
                               "name": None, "diagnoses": [], "history": []})
     # Oldest first, so each part gets the same streak rule as its standard: a part
     # with two old misses that is now right three days running is no longer red.
-    for p in sorted(papers, key=lambda p: p.get("date") or ""):
+    for p in sorted(papers, key=done_order):
         for q in p.get("questions", []):
             if q.get("needs_review") and not q.get("confirmed"):
                 continue
@@ -84,7 +99,7 @@ def credit_from_parts(papers):
     unit counts. A height in cm does not show that volume needs cm³.
     """
     parent = parent_of(load_syllabus())
-    answered = [(p.get("date") or "", q) for p in sorted(papers, key=lambda p: p.get("date") or "")
+    answered = [(p.get("date") or "", q) for p in sorted(papers, key=done_order)
                 for q in p.get("questions", []) if q.get("standard") and counts(q)]
     misses = {}
     for _, q in answered:
@@ -162,7 +177,7 @@ def record(papers, again=None):
                               "history": [], "asked": set(),
                               "causes": {"units": 0, "slip": 0}, "method": []})
     # Oldest paper first, so `history` reads in the order the child did them.
-    for p in sorted(papers, key=lambda p: p.get("date") or ""):
+    for p in sorted(papers, key=done_order):
         for q in p.get("questions", []):
             code = q.get("standard")
             if not code:

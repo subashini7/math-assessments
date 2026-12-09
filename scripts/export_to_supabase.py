@@ -2,6 +2,7 @@
 for the child of the same name there.
 
     python3 scripts/export_to_supabase.py --student student2
+    python3 scripts/export_to_supabase.py --student student1 --child student1
 
 Writes students/<name>/supabase_import.sql. Run it in the Supabase SQL Editor. It
 holds the child's answers, so it stays in students/, which git does not commit.
@@ -11,23 +12,38 @@ What the script does, in one transaction:
     if there is not exactly one;
   - deletes that child's sheets in Supabase, with their questions, papers and
     answers (sheets made in the app while trying it);
-  - adds every sheet made from templates, with its questions, and every marked
-    paper with its answers: readings, marks, diagnoses and causes.
+  - adds every sheet made from templates, and every sheet a marked paper is on
+    (written by hand, or one of the oldest under tests/legacy/), with its
+    questions, and every marked paper with its answers: readings, marks,
+    diagnoses and causes;
+  - sets the child's ask-again list (ask_again.json), which the planner uses.
 
-Sheets written by hand (sheets.py) and the oldest sheets under tests/legacy/ are
-not exported; the app plans only from sheets made from templates.
+--child NAME is the child's nickname in the app, when it is not the student's
+printed name (a student whose sheets printed no name).
 """
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))   # the library is in the repository root
-import argparse, json, uuid
+import argparse, json, sys, uuid
 
 import skills
 import students
 
 
+def spec_for(who, paper):
+    """The spec a paper was marked against. A name like Math_Practice_Test_A.json
+    can be in several tests/legacy/v<N>/ folders: the one whose questions are the
+    paper's."""
+    texts = [q["text"] for q in paper["questions"]]
+    for f in sorted(who.tests.rglob(paper["spec"])):
+        spec = json.loads(f.read_text())
+        if [q["text"] for q in spec["questions"]] == texts:
+            return spec
+    return None
+
+
 def collect(who):
-    """(child name, sheets, papers, answers) as rows for the app's tables."""
+    """(sheets, papers, answers) as rows for the app's tables."""
     sheets, by_spec = [], {}
     for f in sorted(who.questions.glob("*.json")):
         letter = f.stem
@@ -43,18 +59,30 @@ def collect(who):
             "questions": [{"number": i + 1, "standard": q["standard"], "template": q.get("template"),
                            "reason": q.get("reason"), "body": q} for i, q in enumerate(made["questions"])],
         })
-        by_spec[spec_file.name] = sid
+        by_spec[spec["qr_payload"]] = sid
     papers, answers = [], []
-    for p in skills.load_papers(who):
-        sid = by_spec.get(p.get("spec"))
-        if p.get("route") != "qr-crops" or sid is None:
+    for p in sorted(skills.load_papers(who), key=lambda p: p.get("date") or ""):
+        if p.get("route") != "qr-crops":
             continue
+        spec = spec_for(who, p)
+        if spec is None:
+            sys.exit(f"no spec found for paper {p.get('sha1')} ({p.get('spec')}); nothing written")
+        sid = by_spec.get(spec["qr_payload"])
+        if sid is None:                                # a sheet written by hand, or a legacy one
+            sid = str(uuid.uuid4())
+            when = (p.get("date") or "") + "T12:00:00Z" if p.get("date") else None
+            sheets.append({"id": sid, "letter": spec["test_id"], "qr_payload": spec["qr_payload"], "spec": spec,
+                           "seed": None, "made_at": when,
+                           "questions": [{"number": q["number"], "standard": q["standard"], "template": q.get("template"),
+                                          "reason": q.get("reason"), "body": q} for q in spec["questions"]]})
+            by_spec[spec["qr_payload"]] = sid
         pid = str(uuid.uuid4())
         qs = p["questions"]
         held = [q for q in qs if q.get("needs_review") and not q.get("confirmed")]
+        # Keep the time the photo was taken, which orders papers done the same day
+        when = f'{p.get("date") or ""}T{skills.done_order(p)[1]}Z'
         papers.append({"id": pid, "sheet_id": sid, "status": "to_confirm" if held else "marked",
-                       "done_on": p.get("date"), "created_at": (p.get("date") or "") + "T12:00:00Z",
-                       "marked_at": None if held else (p.get("date") or "") + "T12:00:00Z"})
+                       "done_on": p.get("date"), "created_at": when, "marked_at": None if held else when})
         for q in qs:
             answers.append({
                 "paper_id": pid, "number": q["number"], "reading": q.get("reading"), "read_by": "claude",
@@ -63,10 +91,10 @@ def collect(who):
                 "diagnosis_source": q.get("diagnosis_source"), "cause": q.get("cause"),
                 "voided": bool(q.get("voided")),
             })
-    return who.printed_name, sheets, papers, answers
+    return sheets, papers, answers
 
 
-def sql(child, sheets, papers, answers):
+def sql(child, sheets, papers, answers, again):
     """The script, with the data as JSON inside dollar quotes, so nothing needs escaping."""
     def blob(rows):
         text = json.dumps(rows, ensure_ascii=False)
@@ -90,6 +118,7 @@ begin
   select id into child from public.children where nickname = '{name}';
 
   delete from public.sheets where child_id = child;
+  update public.children set ask_again = {blob(again)} where id = child;
 
   insert into public.sheets (id, child_id, letter, qr_payload, spec, seed, made_at)
   select r.id, child, r.letter, r.qr_payload, r.spec, r.seed, coalesce(r.made_at, now())
@@ -121,11 +150,19 @@ $import$;
 
 def main():
     who = students.current()
-    argparse.ArgumentParser(description=__doc__.split("\n")[0]).parse_args()
-    child, sheets, papers, answers = collect(who)
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--child", help="the child's nickname in the app, if not the student's printed name")
+    args = ap.parse_args()
+    child = args.child or who.printed_name or who.name
+    sheets, papers, answers = collect(who)
+    letters = [s["letter"] for s in sheets]
+    if len(set(letters)) != len(letters):
+        sys.exit(f"two sheets share a letter: {sorted(l for l in set(letters) if letters.count(l) > 1)}; nothing written")
+    again = skills.load_again(who)
     out = who.dir / "supabase_import.sql"
-    out.write_text(sql(child, sheets, papers, answers))
-    print(f"{len(sheets)} sheets, {len(papers)} marked papers, {len(answers)} answers -> {out}")
+    out.write_text(sql(child, sheets, papers, answers, again))
+    print(f"for the child called {child!r}: {len(sheets)} sheets, {len(papers)} marked papers, {len(answers)} answers, "
+          f"{len(again)} ask-again entries -> {out}")
 
 
 if __name__ == "__main__":
