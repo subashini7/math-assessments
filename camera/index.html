@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1f3a5f" />
+  <title>Math Sheet Camera</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header>
+    <h1>Math Sheet Camera</h1>
+    <p class="subtitle">Photograph a finished practice sheet. It only saves once the QR code reads.</p>
+  </header>
+
+  <!-- 1. Viewfinder -->
+  <section id="scan" class="screen">
+    <div class="viewfinder">
+      <video id="video" playsinline muted autoplay></video>
+      <div class="guide" aria-hidden="true"></div>
+      <div id="liveStatus" class="pill waiting">Starting camera…</div>
+    </div>
+    <p class="hint">Lay the sheet flat in good light. Hold the phone directly above it so the whole page fills the frame.</p>
+    <button id="shutter" class="primary" disabled>Take photo</button>
+    <button id="startCamera" class="secondary" hidden>Start camera</button>
+  </section>
+
+  <!-- 2. Review: the photo itself is checked before it can be saved -->
+  <section id="review" class="screen" hidden>
+    <canvas id="still" class="still"></canvas>
+    <ul id="checks" class="checks"></ul>
+    <div class="actions">
+      <button id="save" class="primary" disabled>Save photo</button>
+      <button id="retake" class="secondary">Retake</button>
+    </div>
+    <p id="saveNote" class="hint" hidden></p>
+  </section>
+
+  <p id="error" class="error" hidden></p>
+
+  <script src="js/vendor/jsQR.js"></script>
+  <script src="js/sheet-check.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

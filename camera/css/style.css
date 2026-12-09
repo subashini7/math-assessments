@@ -1,0 +1,127 @@
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  --good: #16803d;
+  --warn: #b45309;
+  --bad: #b91c1c;
+  --accent: #1f3a5f;
+  --line: rgba(127, 127, 127, 0.35);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --good: #4ade80;
+    --warn: #fbbf24;
+    --bad: #f87171;
+    --accent: #93b4dc;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  max-width: 720px;
+  margin: 1.5rem auto;
+  padding: 0 1rem env(safe-area-inset-bottom);
+  line-height: 1.5;
+}
+
+@media (max-width: 480px) {
+  body { margin: 0.75rem auto; }
+}
+
+h1 { margin: 0; font-size: 1.5rem; }
+
+.subtitle { margin-top: 0.25rem; opacity: 0.75; }
+
+.viewfinder {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  background: #000;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.viewfinder video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* An A4-shaped guide, so the whole page goes inside the frame. */
+.guide {
+  position: absolute;
+  inset: 6% 9%;
+  border: 2px dashed rgba(255, 255, 255, 0.7);
+  border-radius: 6px;
+  pointer-events: none;
+}
+
+.pill {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  padding: 0.35rem 0.9rem;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 0.95rem;
+  white-space: nowrap;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.6);
+}
+.pill.good { background: #16803d; }
+.pill.warn { background: #b45309; }
+.pill.bad { background: #b91c1c; }
+
+.hint { opacity: 0.75; font-size: 0.95rem; }
+
+button {
+  font: inherit;
+  font-size: 1.05rem;
+  padding: 0.75rem 1.25rem;
+  border-radius: 10px;
+  cursor: pointer;
+  width: 100%;
+  margin-top: 0.5rem;
+}
+
+button.primary {
+  background: var(--accent);
+  color: Canvas;
+  border: none;
+  font-weight: 600;
+}
+
+button.secondary {
+  background: transparent;
+  color: inherit;
+  border: 1px solid var(--line);
+}
+
+button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.still {
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  display: block;
+}
+
+.checks { list-style: none; padding: 0; margin: 1rem 0; }
+.checks li { padding: 0.35rem 0 0.35rem 1.8rem; position: relative; }
+.checks li::before { position: absolute; left: 0; font-weight: 700; }
+.checks li.pass::before { content: "✓"; color: var(--good); }
+.checks li.warn::before { content: "!"; color: var(--warn); }
+.checks li.fail::before { content: "✗"; color: var(--bad); }
+.checks li.warn { color: var(--warn); }
+.checks li.fail { color: var(--bad); }
+
+.actions { display: flex; gap: 0.5rem; }
+.actions button { flex: 1; }
+
+.error { color: var(--bad); font-weight: 600; }

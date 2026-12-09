@@ -52,7 +52,7 @@ def _candidates(bgr):
                cv2.cvtColor(((ink > cut) * 255).astype(np.uint8), cv2.COLOR_GRAY2BGR))
 
 
-# The camera page (math-sheet-camera) saves a photo only after reading its QR, and
+# The camera page (camera/) saves a photo only after reading its QR, and
 # names it after the payload: Test_BI_h0cbd864d_20261110-175830.jpg is
 # mpt:test=BI&h=0cbd864d.
 CAMERA_NAME = re.compile(r"Test_([A-Za-z]+)_h([0-9a-f]{8})_")

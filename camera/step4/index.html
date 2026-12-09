@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1f3a5f">
+<title>Python on this phone</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1d2430; --muted:#5f6b7a; --line:#dde2e8; --accent:#1f5fbf; --good:#1e7b34; --bad:#b3261e; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#14181d; --card:#1d232a; --ink:#e7ebf0; --muted:#9aa6b4; --line:#2d353f; --accent:#6ea2ff; --good:#5cc27a; --bad:#ff8a80; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.45 system-ui, -apple-system, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 22px; margin: 4px 0 2px; }
+  .sub { color: var(--muted); margin: 0 0 14px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px; margin: 12px 0; }
+  h2 { font-size: 17px; margin: 0 0 8px; }
+  button, select, label.file { font: inherit; padding: 10px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
+  button.primary, label.file { background: var(--accent); border-color: var(--accent); color: #fff; cursor: pointer; display: inline-block; }
+  button:disabled, label.file.off { opacity: .45; pointer-events: none; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 15px; }
+  td { padding: 6px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td.t { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .ok { color: var(--good); } .err { color: var(--bad); }
+  .muted { color: var(--muted); font-size: 14px; }
+  img.crops { width: 100%; border: 1px solid var(--line); border-radius: 6px; margin-top: 10px; background: #fff; }
+  pre { white-space: pre-wrap; font-size: 13px; background: var(--bg); padding: 8px; border-radius: 6px; max-height: 160px; overflow: auto; }
+  .viewfinder { position: relative; margin-top: 10px; border-radius: 8px; overflow: hidden; background: #000; }
+  .viewfinder video { display: block; width: 100%; max-height: 70vh; object-fit: contain; }
+  .pill { position: absolute; left: 8px; top: 8px; padding: 4px 10px; border-radius: 999px; font-size: 14px; color: #fff; background: rgba(0,0,0,.6); }
+  .pill.good { background: #1e7b34; } .pill.warn { background: #b45309; }
+  a.save { display: inline-block; margin-top: 10px; padding: 10px 14px; border: 1px solid var(--accent); border-radius: 8px; color: var(--accent); text-decoration: none; font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Python on this phone</h1>
+  <p class="sub">Step 4 of the plan: can the sheet maker and the photo cropper run in this browser, and how fast? Nothing is uploaded: the photo stays on the phone.</p>
+
+  <section>
+    <h2>1. Load Python</h2>
+    <p class="muted">The first load downloads about 30 MB (Python, numpy, OpenCV, Pillow, reportlab and the sheet code). Later loads come from the browser's cache.</p>
+    <button id="load" class="primary">Load</button>
+  </section>
+
+  <section>
+    <h2>2. Make a sheet</h2>
+    <div class="row">
+      <select id="grade">
+        <option value="1">Grade 1</option><option value="3">Grade 3</option>
+        <option value="5" selected>Grade 5</option><option value="7">Grade 7</option>
+      </select>
+      <button id="make" disabled>Make a sheet</button>
+      <a id="pdf" hidden target="_blank">Open the PDF</a>
+    </div>
+  </section>
+
+  <section>
+    <h2>3. Photograph a sheet</h2>
+    <p class="muted">Point the camera at any printed practice sheet, flat and filling the frame. <b>Take photo</b> turns on once its QR code is seen. The photo is cropped here and never saved or uploaded.</p>
+    <div class="viewfinder" id="viewfinder" hidden>
+      <video id="video" playsinline muted autoplay></video>
+      <div id="liveStatus" class="pill">Starting camera…</div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button id="startCam" disabled>Start camera</button>
+      <button id="shutter" class="primary" disabled>Take photo</button>
+    </div>
+    <img id="crops" class="crops" hidden alt="The ten answer crops">
+    <p><a id="savePhoto" class="save" hidden>Save the photo that was analysed (it stays on this phone)</a></p>
+  </section>
+
+  <section>
+    <h2>Timings</h2>
+    <table id="times"><tr><td class="muted" colspan="2">Nothing run yet.</td></tr></table>
+    <div class="row" style="margin-top:10px">
+      <button id="copy" disabled>Copy results</button>
+      <span id="copied" class="muted"></span>
+    </div>
+    <pre id="log" hidden></pre>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.js"></script>
+<!-- The camera page's own QR reader and checks, from the same site. -->
+<script src="../js/vendor/jsQR.js"></script>
+<script src="../js/sheet-check.js"></script>
+<script>
+// The sheet code is loaded from this same site (the repository it is published
+// from), so the page and the Python always match.
+// ?repo=<url> loads it from elsewhere instead, for testing changes before they are pushed.
+const REPO = new URLSearchParams(location.search).get("repo") || new URL("../../", location.href).href;
+const FILES = ["crop.py", "cache/components.json", "cache/prereqs.json", "cache/syllabus.json", "mark.py",
+  "pictures.py", "prereq.py", "qr_read.py", "sheetlib.py", "templates/__init__.py", "templates/grade1.py",
+  "templates/grade2.py", "templates/grade3.py", "templates/grade4.py", "templates/grade5.py", "templates/grade6.py",
+  "templates/grade7.py", "templates/grade8.py", "templates/gradeK.py", "templates/grade_hs_algebra1.py",
+  "templates/grade_hs_algebra1b.py", "templates/grade_hs_algebra2.py", "templates/grade_hs_geometry.py",
+  "templates/grade_hs_more.py", "templates/hs.py"];
+
+// The same two steps the Node check ran: make one sheet, crop one photo.
+const STEP4 = `
+import io, json, os, random, runpy, sys
+
+def make_sheet(grade="5", seed=None, code="T"):
+    import templates, sheetlib as lib
+    rng = random.Random(seed)
+    ts = [t for t in templates.load() if t["standard"].startswith(grade + ".")]
+    rng.shuffle(ts)
+    picked, seen = [], set()
+    for t in ts:
+        if t["standard"] not in seen:
+            seen.add(t["standard"]); picked.append(t)
+        if len(picked) == 10: break
+    qs = []
+    for t in picked:
+        q = templates.make(t, rng); q["skill"] = q["template"]
+        lib.SK[q["skill"]] = (q["name"], q["standard"], q["parts"]); qs.append(q)
+    lib.finish([(code, qs)], {})
+    spec = lib.build_spec(code, qs)
+    buf = io.BytesIO(); c = lib.canvas.Canvas(buf, pagesize=lib.A4)
+    lib.questions_page(c, code, qs, spec); c.showPage(); lib.answers_page(c, code, qs, spec); c.showPage(); c.save()
+    return buf.getvalue(), spec
+
+def crop(width, height, pixels, layout, payload=None, centre=None):
+    """Crop a photo handed over as RGBA pixels. payload and centre are the QR the
+    page already read with jsQR; without them OpenCV reads it, once. Returns
+    (ok, message, PNG of the ten answers or None, {step: seconds})."""
+    import time
+    import cv2, numpy as np
+    import crop as cr, qr_read
+    t, took = time.perf_counter(), {}
+    def lap(name):
+        nonlocal t
+        took[name] = time.perf_counter() - t; t = time.perf_counter()
+    img = cv2.cvtColor(np.frombuffer(pixels, np.uint8).reshape(height, width, 4), cv2.COLOR_RGBA2BGR)
+    lap("Python: take the pixels")
+    if not (payload and centre):
+        payload, pts = qr_read.decode(img, verbose=False)
+        lap("Python: read the QR (jsQR could not)")
+        if not payload: return False, "QR not read", None, took
+        centre = pts.mean(0)
+    letter = payload.split("test=")[1].split("&")[0]
+    # Answer boxes sit in the same place on every sheet, so the layout of the sheet
+    # made above serves for any sheet photographed.
+    spec = json.loads(json.dumps(layout)); spec["qr_payload"] = payload
+    for i, q in enumerate(spec["questions"]): q["id"] = f"{letter}{i + 1}"
+    try:
+        got = cr.crop(img, spec, centre)
+    except cr.CannotCrop as e:
+        lap("Python: find the boxes, straighten, cut 20 crops")
+        return False, str(e), None, took
+    lap("Python: find the boxes, straighten, cut 20 crops")
+    png = cv2.imencode(".png", got["sheet"])[1].tobytes()
+    lap("Python: picture of the ten answers")
+    q = got["quality"]
+    took["Fit: boxes that line up (rows)"] = f'{q["boxes_fit"]} ({q["rows_fit"][0]}-{q["rows_fit"][1]})'
+    return True, payload, png, took
+`;
+
+const $ = (id) => document.getElementById(id);
+const rows = [];          // [what, seconds or text, ok]
+let py = null, layout = null;
+
+function device() {
+  const n = navigator;
+  return `${n.userAgent} | cores ${n.hardwareConcurrency || "?"} | memory ${n.deviceMemory ? n.deviceMemory + " GB" : "?"}`;
+}
+function show() {
+  $("times").innerHTML = rows.map(([what, v, ok]) =>
+    `<tr><td>${what}</td><td class="t ${ok === false ? "err" : ok ? "ok" : ""}">${typeof v === "number" ? v.toFixed(1) + " s" : v}</td></tr>`).join("");
+  $("copy").disabled = !rows.length;
+}
+function note(what, v, ok) { rows.push([what, v, ok]); show(); }
+async function timed(what, fn) {
+  const t = performance.now();
+  try {
+    const r = await fn();
+    note(what, (performance.now() - t) / 1000, true);
+    return r;
+  } catch (e) {
+    note(what, "failed", false);
+    $("log").hidden = false; $("log").textContent += `${what}: ${e.message || e}\n`;
+    throw e;
+  }
+}
+function downloadedMB() {
+  const b = performance.getEntriesByType("resource").reduce((s, e) => s + (e.transferSize || 0), 0);
+  return (b / 1e6).toFixed(1) + " MB";
+}
+
+$("load").onclick = async () => {
+  $("load").disabled = true;
+  try {
+    py = await timed("Python (Pyodide)", () => loadPyodide());
+    py.setStdout({ batched: (s) => { $("log").textContent += s + "\n"; } });
+    await timed("numpy, OpenCV, Pillow", () => py.loadPackage(["numpy", "opencv-python", "pillow", "micropip"]));
+    await timed("reportlab (from PyPI)", () => py.pyimport("micropip").install("reportlab==5.0.1"));
+    await timed(`Sheet code (${FILES.length} files)`, async () => {
+      for (const dir of ["/code", "/code/templates", "/code/cache"]) py.FS.mkdir(dir);
+      const texts = await Promise.all(FILES.map((f) => fetch(REPO + f).then((r) => {
+        if (!r.ok) throw new Error(`${f}: ${r.status}`); return r.text(); })));
+      FILES.forEach((f, i) => py.FS.writeFile("/code/" + f, texts[i]));
+      py.FS.writeFile("/code/step4.py", STEP4);
+      py.runPython(`import os, sys; os.chdir("/code"); sys.path.insert(0, "/code")`);
+    });
+    await timed("Import the sheet code", () => py.runPythonAsync("import step4, templates, sheetlib"));
+  } catch (e) {
+    $("load").disabled = false; return;
+  }
+  note("Downloaded so far", downloadedMB());
+  $("make").disabled = false;
+};
+
+$("make").onclick = async () => {
+  $("make").disabled = true;
+  try {
+    const grade = $("grade").value;
+    await timed(`Make a grade ${grade} sheet`, () => py.runPythonAsync(
+      `import step4\npdf, spec = step4.make_sheet("${grade}")`));
+    const pdf = py.globals.get("pdf").toJs();      // the sheet's layout stays in Python as `spec`
+    layout = true;
+    const url = URL.createObjectURL(new Blob([pdf], { type: "application/pdf" }));
+    $("pdf").href = url; $("pdf").hidden = false; $("pdf").textContent = `Open the PDF (${(pdf.length / 1024).toFixed(0)} KB)`;
+    $("startCam").disabled = !!stream;
+  } catch (e) { /* shown in the timings */ }
+  $("make").disabled = false;
+};
+
+// ---- Live camera: the same capture as the camera page (rear camera, highest
+// resolution, QR tracked a few times a second), without saving anything.
+let stream = null, scanTimer = null, lastSeen = 0;
+const video = $("video"), scanCanvas = document.createElement("canvas");
+const scanCtx = scanCanvas.getContext("2d", { willReadFrequently: true });
+
+function setLive(kind, text) { $("liveStatus").className = `pill ${kind}`; $("liveStatus").textContent = text; }
+
+async function startCamera() {
+  $("startCam").disabled = true; $("crops").hidden = true; $("savePhoto").hidden = true;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: false,
+      video: { facingMode: { ideal: "environment" }, width: { ideal: 4032 }, height: { ideal: 3024 } } });
+  } catch (e) {
+    note("Camera", e.name === "NotAllowedError" ? "permission refused" : `not available (${e.name})`, false);
+    $("startCam").disabled = false; return;
+  }
+  video.srcObject = stream; $("viewfinder").hidden = false;
+  await video.play().catch(() => {});
+  setLive("", "Looking for the QR code…");
+  scanTimer = setInterval(scan, 200);
+}
+
+function stopCamera() {
+  clearInterval(scanTimer); scanTimer = null;
+  if (stream) stream.getTracks().forEach((t) => t.stop());
+  stream = null; $("viewfinder").hidden = true; $("shutter").disabled = true;
+}
+
+function scan() {
+  const w = video.videoWidth, h = video.videoHeight;
+  if (!w) return;
+  const s = Math.min(1, 960 / Math.max(w, h));
+  scanCanvas.width = Math.round(w * s); scanCanvas.height = Math.round(h * s);
+  scanCtx.drawImage(video, 0, 0, scanCanvas.width, scanCanvas.height);
+  const img = scanCtx.getImageData(0, 0, scanCanvas.width, scanCanvas.height);
+  const code = jsQR(img.data, img.width, img.height, { inversionAttempts: "dontInvert" });
+  const sheet = code && SheetCheck.parsePayload(code.data);
+  if (sheet) {
+    lastSeen = performance.now();
+    const tilted = SheetCheck.geometry(code, 1 / s).skew > SheetCheck.MAX_SKEW;
+    setLive(tilted ? "warn" : "good", tilted ? `Test ${sheet.test}: hold the phone flatter` : `Test ${sheet.test}: ready`);
+  } else if (performance.now() - lastSeen > 900) {
+    setLive("", code ? "That QR code is not a practice sheet" : "Looking for the QR code…");
+  }
+  $("shutter").disabled = performance.now() - lastSeen > 900;
+}
+
+$("startCam").onclick = startCamera;
+
+$("shutter").onclick = async () => {
+  if (!layout || !stream) return;
+  $("shutter").disabled = true;
+  let frame, qr = null;
+  try {
+    // The full-resolution frame, shrunk to 2000 px on the long side as the camera
+    // page saves it. Its pixels go straight to Python: no JPEG to make and undo.
+    frame = await timed("Take the photo (2000 px)", async () => {
+      const w = video.videoWidth, h = video.videoHeight, s = Math.min(1, 2000 / Math.max(w, h));
+      const c = document.createElement("canvas");
+      c.width = Math.round(w * s); c.height = Math.round(h * s);
+      const ctx = c.getContext("2d", { willReadFrequently: true });
+      // Average, do not skip, pixels when shrinking: a 4000 px frame shrunk without
+      // smoothing breaks the thin box borders, and the boxes are no longer found.
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(video, 0, 0, c.width, c.height);
+      return { canvas: c, data: ctx.getImageData(0, 0, c.width, c.height), from: `${w} × ${h}` };
+    });
+    // The QR, read the way the live check reads it, on a half-size copy for speed
+    qr = await timed("Read the QR (jsQR)", async () => {
+      const c = frame.canvas, s = Math.min(1, 1000 / Math.max(c.width, c.height));
+      const small = document.createElement("canvas");
+      small.width = Math.round(c.width * s); small.height = Math.round(c.height * s);
+      const sctx = small.getContext("2d", { willReadFrequently: true });
+      sctx.imageSmoothingEnabled = true; sctx.imageSmoothingQuality = "high";
+      sctx.drawImage(c, 0, 0, small.width, small.height);
+      const d = sctx.getImageData(0, 0, small.width, small.height);
+      const code = jsQR(d.data, d.width, d.height, { inversionAttempts: "attemptBoth" });
+      if (!code || !SheetCheck.parsePayload(code.data)) return null;
+      const L = code.location, pts = [L.topLeftCorner, L.topRightCorner, L.bottomRightCorner, L.bottomLeftCorner];
+      return { payload: code.data, centre: [pts.reduce((a, p) => a + p.x, 0) / 4 / s, pts.reduce((a, p) => a + p.y, 0) / 4 / s] };
+    });
+    note("Camera frame → photo", `${frame.from} → ${frame.data.width} × ${frame.data.height}`);
+    if (!qr) note("QR in JavaScript", "not read; Python reads it", false);
+  } catch (e) { $("shutter").disabled = false; return; }
+  stopCamera();
+  $("startCam").textContent = "Take another"; $("startCam").disabled = false;
+  try {
+    const d = frame.data;
+    py.globals.set("frame_w", d.width); py.globals.set("frame_h", d.height);
+    py.globals.set("frame_px", d.data);
+    py.globals.set("qr_payload", qr ? qr.payload : null);
+    py.globals.set("qr_centre", qr ? py.toPy(qr.centre) : null);
+    await timed("Crop, in all", () => py.runPythonAsync(
+      `import step4\nok, msg, png, took = step4.crop(frame_w, frame_h, frame_px.to_py(), spec, qr_payload, qr_centre)\ntook = list(took.items())`));
+    for (const [what, v] of py.globals.get("took").toJs()) note("  " + what, v, typeof v === "number" ? true : undefined);
+    const ok = py.globals.get("ok"), msg = py.globals.get("msg");
+    if (ok) {
+      const png = py.globals.get("png").toJs();
+      $("crops").src = URL.createObjectURL(new Blob([png], { type: "image/png" }));
+      $("crops").hidden = false;
+      note("Result", msg.replace("mpt:", ""), true);
+    } else {
+      note("Result", msg, false);
+    }
+    // After every crop, right or wrong: the photo that was analysed, kept on this
+    // phone only if asked. Crops that look wrong are found only by looking at it.
+    const blob = await new Promise((r) => frame.canvas.toBlob(r, "image/jpeg", 0.92));
+    const a = $("savePhoto");
+    a.href = URL.createObjectURL(blob);
+    a.download = `step4-${ok ? "cropped" : "failed"}-${new Date().toISOString().slice(0, 19).replace(/[-:T]/g, "")}.jpg`;
+    a.hidden = false;
+  } catch (e) { /* shown in the timings */ }
+};
+
+// Leaving the page or locking the phone releases the camera.
+document.addEventListener("visibilitychange", () => { if (document.hidden) stopCamera(); else if (layout) $("startCam").disabled = false; });
+
+$("copy").onclick = async () => {
+  const text = [device(), ...rows.map(([w, v]) => `${w}: ${typeof v === "number" ? v.toFixed(1) + " s" : v}`)].join("\n");
+  try { await navigator.clipboard.writeText(text); $("copied").textContent = "Copied."; }
+  catch { $("log").hidden = false; $("log").textContent = text; $("copied").textContent = "Select the text below and copy it."; }
+};
+</script>
+</body>
+</html>

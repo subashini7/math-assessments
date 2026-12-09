@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Math Practice Sheets</title>
+  <meta name="description" content="Practice sheets planned from your child's own answers." />
+  <link rel="stylesheet" href="app.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="mark" aria-hidden="true">÷</span>
+      <span>Math Practice Sheets</span>
+    </div>
+    <div id="who" class="who" hidden>
+      <span id="who-email" class="who-email"></span>
+      <button id="sign-out" class="link">Sign out</button>
+    </div>
+  </header>
+
+  <main>
+    <p id="loading" class="quiet">Loading…</p>
+
+    <!-- Signed out -->
+    <section id="signed-out" hidden>
+      <h1>Sign in</h1>
+      <p class="lead">Practice sheets planned from your child's own answers: what went wrong, what was never asked, and what comes next.</p>
+      <form id="sign-in" class="card" novalidate>
+        <label for="email">Your email</label>
+        <input id="email" type="email" autocomplete="email" inputmode="email" required placeholder="you@example.com" />
+        <button type="submit" class="primary">Email me a sign-in link</button>
+        <p class="quiet small">No password. We email you a link; open it on this device to sign in.</p>
+        <p id="sign-in-msg" class="msg" role="status"></p>
+      </form>
+    </section>
+
+    <!-- Link sent -->
+    <section id="link-sent" hidden>
+      <h1>Check your email</h1>
+      <div class="card">
+        <p>We sent a sign-in link to <strong id="sent-to"></strong>.</p>
+        <p class="quiet small">Open it on this device, in this browser. It can take a minute to arrive; look in spam if it does not.</p>
+        <button id="different-email" class="secondary">Use a different email</button>
+      </div>
+    </section>
+
+    <!-- Signed in -->
+    <section id="signed-in" hidden>
+      <h1>Your children</h1>
+      <p id="py-status" class="quiet small" role="status"></p>
+      <p id="children-msg" class="msg" role="status"></p>
+      <ul id="children" class="children"></ul>
+      <p id="no-children" class="quiet" hidden>No children yet. Add one below to make their first sheet.</p>
+
+      <form id="add-child" class="card" novalidate>
+        <h2>Add a child</h2>
+        <div class="row">
+          <div class="field grow">
+            <label for="new-name">First name or nickname</label>
+            <input id="new-name" maxlength="30" autocomplete="off" required />
+          </div>
+          <div class="field">
+            <label for="new-level">Level</label>
+            <select id="new-level" required></select>
+          </div>
+        </div>
+        <p class="quiet small">The name is printed on their sheets. Nothing else about your child is stored.</p>
+        <button type="submit" class="primary">Add</button>
+        <p id="add-msg" class="msg" role="status"></p>
+      </form>
+
+    </section>
+
+  </main>
+
+  <dialog id="confirm-remove">
+    <form method="dialog">
+      <h2>Remove <span id="remove-name"></span>?</h2>
+      <p>This deletes <span id="remove-name-2"></span>'s sheets and marks too. It cannot be undone.</p>
+      <div class="actions">
+        <button value="cancel" class="secondary">Keep</button>
+        <button value="remove" class="danger">Remove</button>
+      </div>
+    </form>
+  </dialog>
+
+  <template id="child-row">
+    <li class="child card">
+      <div class="view">
+        <div>
+          <div class="name"></div>
+          <div class="level quiet small"></div>
+          <button class="sheets-toggle link small" hidden aria-expanded="false"></button>
+        </div>
+        <div class="buttons">
+          <button class="next primary">Next sheet</button>
+          <button class="edit secondary">Edit</button>
+          <button class="remove link danger-text">Remove</button>
+        </div>
+      </div>
+      <div class="made-now" hidden>
+        <span class="made-what quiet small"></span>
+        <a class="open">Open</a>
+        <a class="download">Download</a>
+      </div>
+      <ul class="sheet-list" hidden></ul>
+      <p class="msg row-msg" role="status"></p>
+      <form class="editor" hidden novalidate>
+        <div class="row">
+          <div class="field grow">
+            <label>Name</label>
+            <input class="e-name" maxlength="30" autocomplete="off" required />
+          </div>
+          <div class="field">
+            <label>Level</label>
+            <select class="e-level"></select>
+          </div>
+        </div>
+        <div class="actions">
+          <button type="button" class="cancel secondary">Cancel</button>
+          <button type="submit" class="primary">Save</button>
+        </div>
+        <p class="msg" role="status"></p>
+      </form>
+    </li>
+  </template>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>

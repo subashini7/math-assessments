@@ -1,0 +1,78 @@
+# Simple workflow for deploying static content to GitHub Pages
+name: Deploy static content to Pages
+
+on:
+  # Runs on pushes targeting the default branch
+  push:
+    branches: ["main"]
+
+  # Allows you to run this workflow manually from the Actions tab
+  workflow_dispatch:
+
+# Sets permissions of the GITHUB_TOKEN to allow deployment to GitHub Pages
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Allow only one concurrent deployment, skipping runs queued between the run in-progress and latest queued.
+# However, do NOT cancel in-progress runs as we want to allow these production deployments to complete.
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  # Single deploy job since we're just deploying
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+      # app/config.js is not in the repository: it is written here from the
+      # repository's Actions secrets. The publishable key is the one every browser
+      # opening the app receives; the secret key (sb_secret_...) must never be used.
+      - name: Write the app's config from the repository's secrets
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          # Either name works; SUPABASE_ANON_KEY is what kural uses.
+          KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY || secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$KEY" ]; then
+            echo "::error::Add SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY (or SUPABASE_ANON_KEY) under Settings > Secrets and variables > Actions"
+            exit 1
+          fi
+          case "$SUPABASE_URL" in
+            https://*.supabase.co) ;;
+            *) echo "::error::SUPABASE_URL should look like https://<project>.supabase.co"; exit 1 ;;
+          esac
+          # Only a key meant for browsers: a publishable key, or an older-style anon
+          # key (a JWT whose role is anon). Never the secret / service_role key.
+          python3 - <<'PY'
+          import base64, json, os, sys
+          key = os.environ["KEY"]
+          if key.startswith("sb_publishable_"):
+              sys.exit(0)
+          if key.count(".") == 2:
+              part = key.split(".")[1]
+              claims = json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)))
+              if claims.get("role") == "anon":
+                  sys.exit(0)
+          print("::error::The key must be the publishable key (sb_publishable_...) or the anon key, never the secret or service_role key")
+          sys.exit(1)
+          PY
+          printf '%s\n' "// Written by the deploy workflow from the repository's secrets." \
+            "export const SUPABASE_URL = \"$SUPABASE_URL\";" \
+            "export const SUPABASE_PUBLISHABLE_KEY = \"$KEY\";" > app/config.js
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          # Upload entire repository
+          path: '.'
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

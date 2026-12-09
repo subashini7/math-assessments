@@ -18,7 +18,7 @@ flowchart LR
 
 | Step | Who does it | In Claude Code, say… | Or run by hand |
 |---|---|---|---|
-| **1. Plan** the next sheet | `new_sheet.py` picks the standards and fills in the questions from templates | "make the next test" | `python3 new_sheet.py` |
+| **1. Plan** the next sheet | `new_sheet.py` picks the standards and fills in the questions from templates | "make the next test" | `python3 scripts/new_sheet.py` |
 | **2. Print** it | You print the PDF; the child works on page 1 | — | — |
 | **3. Photograph** the finished paper | You, then drop the photo in the student's `inbox/` | — | — |
 | **4. Mark & record** | OpenCV crops the answers, Claude reads them, `record_paper.py` marks against the spec | "mark the paper in the inbox" | see [step 4](#4-mark-and-record) |
@@ -42,9 +42,9 @@ The images are from real papers, mostly Test K.
 ### 1. Plan
 
 ```
-python3 new_sheet.py                  # plan the next sheet, fill it in and write the PDF
-python3 new_sheet.py --sheets 3       # a batch of up to 3 sheets, no standard repeated
-python3 new_sheet.py --dry            # show the questions, write nothing
+python3 scripts/new_sheet.py                  # plan the next sheet, fill it in and write the PDF
+python3 scripts/new_sheet.py --sheets 3       # a batch of up to 3 sheets, no standard repeated
+python3 scripts/new_sheet.py --dry            # show the questions, write nothing
 python3 skills.py --plan              # only the plan: what to ask, and why
 ```
 
@@ -59,8 +59,8 @@ components. For those two, Claude writes the questions into the student's `sheet
 ### 2. Print
 
 ```
-python3 make_tests.py                 # write any sheet that has no PDF yet (new_sheet.py does this for you)
-python3 make_tests.py --refresh       # also update existing specs (printed page unchanged)
+python3 scripts/make_tests.py                 # write any sheet that has no PDF yet (new_sheet.py does this for you)
+python3 scripts/make_tests.py --refresh       # also update existing specs (printed page unchanged)
 ```
 
 Page 1 is for the child; page 2 is the answer key. The QR code identifies the
@@ -77,11 +77,11 @@ drop it in the student's `inbox/`. → [Photo tips](#dropping-in-a-photo)
 ### 4. Mark and record
 
 ```
-python3 prepare_inbox.py                                      # straighten, read the QR, crop every box
+python3 scripts/prepare_inbox.py                                      # straighten, read the QR, crop every box
 # Claude reads the crops in chat
-python3 record_paper.py <sha1> --readings '{"K1": "49.5", ...}'
-python3 record_paper.py <sha1> --diagnose '{"K7": "..."}'      # if a wrong answer is unexplained
-python3 review.py                                             # confirm readings flagged as unsure
+python3 scripts/record_paper.py <sha1> --readings '{"K1": "49.5", ...}'
+python3 scripts/record_paper.py <sha1> --diagnose '{"K7": "..."}'      # if a wrong answer is unexplained
+python3 scripts/review.py                                             # confirm readings flagged as unsure
 python3 skills.py                                             # updated record and graphs
 ```
 
@@ -135,7 +135,7 @@ covers K–12, all from the Learning Commons knowledge graph:
 - **Prerequisites** — every roster standard, from the Coherence Map, which does
   not cover Calculus or AP Statistics.
 
-`python3 sync_learning_commons.py --download DIR` rebuilds all three from the
+`python3 scripts/sync_learning_commons.py --download DIR` rebuilds all three from the
 public bulk export, which needs no API key. For a newer export add its number,
 such as `--version v1.18.0`. Changed prerequisites are updated and printed;
 components already in use are kept, because marked papers refer to them.
@@ -368,6 +368,12 @@ answer in that column onto the wrong question.
 
 | | |
 |---|---|
+| `scripts/` | The commands: `new_sheet.py`, `make_tests.py`, `prepare_inbox.py`, `align_and_crop.py`, `record_paper.py`, `review.py`, `review_card.py`, `reading_test.py`, `sync_learning_commons.py`. Run them from the repository root, e.g. `python3 scripts/new_sheet.py --student Maya`; each adds the root to Python's path itself. `students.py` and `skills.py` stay at the root: they are commands and also the library. |
+| `tests/` | `check.py` runs every check; `test_templates.py`, `test_layout.py`, `test_planner.py` and `test_core.py` are the tests it runs. |
+| `index.html` | The published site's front page: links to the app and the camera page. |
+| `app/` | The web app: sign in, children, and each child's next sheet, made in the browser with Python (Pyodide, in a worker) from this same repository and saved to Supabase. `bridge.py` turns the database's rows into what `core.py` expects. `make_config.py` writes `config.js` from `.env`. |
+| `camera/` | The camera page that photographs a finished sheet, only once its QR has been read; `camera/step4/` is the page that measured Python on phones. |
+| `.github/workflows/static.yml`, `.nojekyll` | Publish the whole repository to GitHub Pages as it is, files starting with `_` included. |
 | `core.py` | The app's steps as functions that take data and return data, touching no student's files: plan, fill, draw, read the QR, crop, mark and record. The commands below are wrappers around them that read and write the files. |
 | `students.py` | Adds, lists and renames students, and tells every other script whose files to use. |
 | `sheetlib.py` | Shared by all sheets: skill keys, question helpers, page layout and the first pictures. |

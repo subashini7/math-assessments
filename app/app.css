@@ -1,0 +1,156 @@
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --text: #1b2430;
+  --muted: #5b6573;
+  --line: #d9dee5;
+  --accent: #1f3a5f;          /* the navy printed on the sheets */
+  --accent-text: #ffffff;
+  --accent-soft: #e6edf6;
+  --good: #16803d;
+  --bad: #b91c1c;
+  --focus: #2f6fb6;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f141a;
+    --surface: #18202a;
+    --text: #e8edf3;
+    --muted: #9aa6b4;
+    --line: #2b3643;
+    --accent: #93b4dc;
+    --accent-text: #0f141a;
+    --accent-soft: #1d2a3a;
+    --good: #4ade80;
+    --bad: #f87171;
+    --focus: #93b4dc;
+  }
+}
+
+* { box-sizing: border-box; }
+/* `hidden` must win over the display rules below (.who and .child .view are flex),
+   or signing out leaves the email showing and editing leaves the row showing. */
+[hidden] { display: none !important; }
+html { background: var(--bg); }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.5;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 650; }
+.mark {
+  display: grid; place-items: center;
+  width: 28px; height: 28px; border-radius: 7px;
+  background: var(--accent); color: var(--accent-text); font-weight: 700;
+}
+.who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.who-email { color: var(--muted); font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 40vw; }
+
+main { max-width: 640px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { font-size: 1.6rem; margin: 0 0 8px; letter-spacing: -0.01em; }
+h2 { font-size: 1.1rem; margin: 0 0 12px; }
+.lead { color: var(--muted); margin: 0 0 20px; }
+.quiet { color: var(--muted); }
+.small { font-size: 0.9rem; }
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 16px;
+  margin: 0 0 12px;
+}
+.soon { background: transparent; border-style: dashed; }
+
+label { display: block; font-size: 0.9rem; font-weight: 600; margin: 0 0 6px; }
+input, select {
+  width: 100%;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 12px;
+  min-height: 44px;
+}
+input:focus-visible, select:focus-visible, button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.row { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.field { min-width: 140px; }
+.grow { flex: 1 1 200px; }
+
+button {
+  font: inherit;
+  font-weight: 600;
+  border-radius: 8px;
+  padding: 10px 16px;
+  min-height: 44px;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+button:disabled { opacity: 0.6; cursor: default; }
+.primary { background: var(--accent); color: var(--accent-text); }
+.secondary { background: var(--accent-soft); color: var(--text); border-color: var(--line); }
+.danger { background: var(--bad); color: #fff; }
+.link { background: none; border: none; padding: 6px 4px; min-height: 0; color: var(--accent); font-weight: 600; }
+.danger-text { color: var(--bad); }
+form.card > .primary, #sign-in .primary { margin-top: 12px; width: 100%; }
+
+.msg { margin: 10px 0 0; font-size: 0.92rem; min-height: 0; }
+.msg:empty { display: none; }
+.msg.error { color: var(--bad); }
+.msg.ok { color: var(--good); }
+
+.children { list-style: none; margin: 0 0 16px; padding: 0; }
+.child .view { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.child .name { font-weight: 650; font-size: 1.05rem; overflow-wrap: anywhere; }
+.child .buttons { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+
+dialog {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  padding: 20px;
+  max-width: min(420px, calc(100vw - 32px));
+}
+dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
+
+@media (max-width: 420px) {
+  .child .view { align-items: flex-start; flex-direction: column; }
+  .child .buttons { width: 100%; justify-content: space-between; }
+}
+
+/* ---- a sheet just made, on the child's card */
+.made-now { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 10px;
+            padding-top: 10px; border-top: 1px solid var(--line); }
+.made-now a { color: var(--accent); font-weight: 600; }
+
+/* ---- the child's sheets, under the card */
+.sheets-toggle { padding: 4px 0; font-size: 0.9rem; }
+.sheet-list { list-style: none; margin: 10px 0 0; padding: 0; border-top: 1px solid var(--line); }
+.sheet-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0;
+                 border-bottom: 1px solid var(--line); font-size: 0.95rem; }
+.sheet-list .what { overflow-wrap: anywhere; }
+.sheet-list .letter { font-weight: 650; }
+.sheet-list .again { flex-shrink: 0; }
+.sheet-list .acts { display: flex; gap: 14px; align-items: center; flex-shrink: 0; }
+.sheet-list .acts a { color: var(--accent); font-weight: 600; }
