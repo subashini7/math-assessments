@@ -772,7 +772,9 @@ def opposite(r):
 @template("6.NS.C.6.a", "4c9753", "The opposite of zero")
 def opp_zero(r):
     v = r.choice(LETTERS); a, b = r.randint(2, 30), r.randint(2, 9); e = r.choice([f"{a} – {a}", f"{a} × 0", f"{a * b} – {a} × {b}", f"0 ÷ {a}"])
-    return ask(f"{nb(f'{v} = {e}')}. What is the opposite of {v}?", 0, f"{v} is 0, and 0 is its own opposite", wrong={f"–{a}": "Used a number from the sum", a: "Used a number from the sum"})
+    # The definition is given: without it the question read as a riddle (CI4). The
+    # point that stays is seeing that the sum is 0, and that 0 is its own opposite.
+    return ask(f"{nb(f'{v} = {e}')}. The opposite of a number is the same distance from 0, on the other side of the number line. What is the opposite of {v}?", 0, f"{v} is 0, and 0 is its own opposite", wrong={f"–{a}": "Used a number from the sum", a: "Used a number from the sum"})
 
 
 @template("6.NS.C.6.a", "a40a92", "Opposite of an opposite")
@@ -1037,9 +1039,11 @@ def shape(r):
 def centre_spread(r):
     s = r.randint(0, 8); v = _sample(r, s, s + 7, r.choice([7, 9, 11])); v[0], v[-1] = s, s + r.randint(5, 7); v = sorted(v)
     if r.random() < .5:
-        return ask("What is the range?", v[-1] - v[0], f"{v[-1]} – {v[0]}", wrong={v[-1]: "Gave the greatest value", f"{v[0]}-{v[-1]}": "Wrote the two ends instead of subtracting", len(v): "Counted the dots"}, figure=_dots(v))
+        return ask("Each dot is one value, read from the number line under it. What is the range of the values?", v[-1] - v[0], f"{v[-1]} – {v[0]}", wrong={v[-1]: "Gave the greatest value", f"{v[0]}-{v[-1]}": "Wrote the two ends instead of subtracting", len(v): "Counted the dots"}, figure=_dots(v))
     m = v[len(v) // 2]
-    return ask("What is the median?", m, f"The middle of {len(v)} dots", wrong={mixed(F(v[0] + v[-1], 2)): "Found the middle of the scale, not of the dots", max(set(v), key=v.count): "Gave the value with the most dots", mixed(F(sum(v), len(v))): "Found the mean"}, figure=_dots(v))
+    # How to read a dot plot is said, not assumed: a child did not know to take each
+    # dot's value from the line (CI10)
+    return ask("Each dot is one value, read from the number line under it. What is the median of the values?", m, f"The middle of {len(v)} dots", wrong={mixed(F(v[0] + v[-1], 2)): "Found the middle of the scale, not of the dots", max(set(v), key=v.count): "Gave the value with the most dots", mixed(F(sum(v), len(v))): "Found the mean"}, figure=_dots(v))
 
 
 @template("6.SP.A.3", "26d222", "One number for the center")
