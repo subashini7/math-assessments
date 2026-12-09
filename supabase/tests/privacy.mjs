@@ -238,6 +238,39 @@ await as(null, async () => {
     "someone signed out cannot save a sheet");
 });
 
+// Marking (December 9): the phone marks, through save_marks, own papers only
+const MARKS = JSON.stringify([{ number: 1, right: false, diagnosis: "x", diagnosis_source: "spec" }, { number: 2, right: true }]);
+await as(A1, async () => {
+  const [{ s }] = await q("select public.save_marks($1, $2) as s", [a.paper, MARKS]);
+  const rows = await q(`select number, "right", diagnosis from public.answers where paper_id = $1 order by number`, [a.paper]);
+  check(rows[0].right === false && rows[0].diagnosis === "x" && rows[1].right === null && s === "to_confirm",
+    "A can save marks for their own paper; a held answer stays unmarked and the paper waits to be confirmed", JSON.stringify([s, rows]));
+  check(await refused(() => q("select public.save_marks($1, $2)", [b.paper, MARKS])), "A cannot save marks for B's paper");
+  check(await refused(() => q("select public.record_readings($1, '[]')", [a.paper])), "A cannot write readings (only the server can)");
+  check((await count("delete from public.papers where id = $1", [b.paper])) === 0, "A cannot delete B's paper");
+  check(await refused(() => q("delete from storage.objects where name = $1", [`${famB}/p.jpg`])) ||
+        (await count("delete from storage.objects where name = $1", [`${famB}/p.jpg`])) === 0, "A cannot delete B's photos");
+  check((await count("delete from storage.objects where name = $1", [`${famA}/p.jpg`])) === 1, "A can delete their own photos");
+  check((await count("delete from public.papers where id = $1", [a.paper])) === 1, "A can delete their own paper, to take it again");
+  check((await q("select count(*)::int n from public.answers where paper_id = $1", [a.paper]))[0].n === 0, "and its answers go with it");
+  check((await count("insert into public.confusing_reports (family_id, sheet_id, number, template) values ($1, $2, 3, 't')", [famA, a.sheet])) === 1,
+    "A can report a confusing question on their own sheet");
+  check(await refused(() => q("insert into public.confusing_reports (family_id, sheet_id, number) values ($1, $2, 3)", [famB, b.sheet])),
+    "A cannot report on B's sheet");
+  check(await refused(() => q("insert into public.confusing_reports (family_id, sheet_id, number) values ($1, $2, 3)", [famA, b.sheet])),
+    "A cannot attach a report to B's sheet");
+});
+await as(B1, async () => {
+  check((await q("select count(*)::int n from public.confusing_reports"))[0].n === 0, "B cannot see A's reports");
+});
+await as(null, async () => {
+  check(await refused(() => q("select public.save_marks($1, $2)", [a.paper, MARKS])), "someone signed out cannot save marks");
+});
+await db.exec("reset role");
+await db.query("select public.record_readings($1, $2)", [a.paper, JSON.stringify([{ number: 1, reading: "7", read_by: "haiku", sure: true }])]);
+check((await db.query("select reading from public.answers where paper_id = $1", [a.paper])).rows[0].reading === "7",
+  "the server can write readings");
+
 // Deleting a family takes everything of theirs, and nothing of anyone else's
 await as(A1, async () => {
   check((await count("delete from public.families where id = $1", [famA])) === 1, "A can delete their family");

@@ -125,6 +125,40 @@ try {
         data.sheetState({ papers: [{ status: "uploaded" }, { status: "marked" }] }) === "marked",
     "a sheet's state reads right once it is photographed and marked");
 
+  // Screens 3 to 7: photograph, read (the server's step simulated), mark, confirm, report, retake
+  const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+  const found = await data.sheetForPayload(A, sheetB.qr_payload);
+  check(found && found.id === saved && found.children.nickname === "Zoe", "a photo's QR finds the family's sheet and its child");
+  check((await data.sheetForPayload(B, sheetB.qr_payload)) === null, "another family's photo of it finds nothing");
+  const crops = Object.fromEntries(sheetB.spec.questions.flatMap((q) => [[`${q.id}.png`, PNG], [`${q.id}_working.png`, PNG]]));
+  const paperId = await data.uploadPaper(A, famA, saved, crops);
+  check(typeof paperId === "string", "the crops are uploaded and the paper recorded");
+  check(await fails(() => data.uploadPaper(B, famA, saved, { "x.png": PNG })), "another family cannot upload into this family's folder");
+  const rr = await fetch(`${URL_}/rest/v1/rpc/record_readings`, { method: "POST", headers: { apikey: SECRET, "Content-Type": "application/json" },
+    body: JSON.stringify({ paper: paperId, readings: sheetB.spec.questions.map((q) => ({ number: q.number, reading: String(q.number - 1),
+      sure: q.number !== 4, read_by: q.number === 4 ? "opus" : "haiku" })) }) });
+  check(rr.ok, "the server stores the readings", String(rr.status));
+  let pp = await data.paperWithAnswers(A, paperId);
+  check(pp.answers.length === 10 && pp.answers[3].sure === false && pp.sheet.letter === "B", "the paper comes back with its ten readings");
+  const marks = pp.answers.map((x) => ({ number: x.number, right: x.reading === String(x.number - 1), diagnosis: null }));
+  check((await data.saveMarks(A, paperId, marks)) === "to_confirm", "with an answer held, the marked paper waits to be confirmed");
+  check(await fails(() => data.saveMarks(B, paperId, marks)), "another family cannot mark it");
+  await data.confirmAnswer(A, paperId, 4, " 3 ");
+  check((await data.saveMarks(A, paperId, marks)) === "marked", "once confirmed, the paper is marked");
+  pp = await data.paperWithAnswers(A, paperId);
+  check(pp.answers[3].confirmed_reading === "3" && pp.answers[3].right === true && pp.status === "marked", "the confirmed answer is marked");
+  const urls = await data.cropUrls(A, pp.photo_path, ["B1.png"]);
+  check(urls["B1.png"]?.startsWith("http"), "the family can see its crops through a short-lived link");
+  check(!(await data.cropUrls(B, pp.photo_path, ["B1.png"]))["B1.png"], "another family cannot");
+  await data.reportConfusing(A, famA, pp, 3, "");
+  pp = await data.paperWithAnswers(A, paperId);
+  check(pp.answers[2].voided === true, "a question marked confusing no longer counts");
+  const listed = await A.storage.from("photos").list(pp.photo_path);
+  check(listed.data?.length === 20, "the ten answer and ten working crops are in the family's folder", String(listed.data?.length));
+  await data.deletePaper(A, pp);
+  check((await A.storage.from("photos").list(pp.photo_path)).data?.length === 0, "taking it again removes the old crops");
+  check((await data.childSheets(A, zoe.id))[0].papers.length === 0, "and the old paper with its answers");
+
   await A.auth.signOut();
   check(/signed out|JWT|permission/i.test((await fails(() => data.listChildren(A))) ?? "") ||
         (await data.listChildren(A).catch(() => [])).length === 0, "after signing out, nothing can be read");
