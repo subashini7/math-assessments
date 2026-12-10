@@ -99,6 +99,27 @@ def test_a_wrong_part_stays_with_the_part():
     assert r["wrong"] == 2 and days == 0 and r["last_asked"] == "2026-01-03"
 
 
+def asked(day, reason, ok=True, code="3.OA.B.5"):
+    return {"date": f"2026-01-{day:02}", "paper": str(day), "questions": [
+        {"standard": code, "right": ok, "confirmed": True, "reason": reason}]}
+
+
+def reviewed(*papers):
+    r = skills.record(list(papers))
+    picks = skills.plan_tests(r, {}, base_grade="5", n=30, quota={k: 3 * v for k, v in skills.QUOTA.items()},
+                              today=__import__("datetime").date(2026, 3, 1))
+    return [p["standard"] for p in picks["picks"] if p["reason"] == "review"]
+
+
+def test_a_foundation_check_answered_right_is_not_reviewed():
+    assert "3.OA.B.5" not in reviewed(asked(1, "failure-prereq"))
+    assert "3.OA.B.5" not in reviewed(asked(1, "failure-prereq"), asked(5, "review"))
+    # Asked for its own sake, too: reviewed like any other skill
+    assert "3.OA.B.5" in reviewed(asked(1, "failure-prereq"), asked(5, "coverage"))
+    assert "3.OA.B.5" in reviewed(asked(1, "coverage"))
+    assert "3.OA.B.5" in reviewed(asked(1, None))               # papers from before reasons were kept
+
+
 def test_another_parent_gets_nothing():
     assert skills.credit_from_parts([vol(1, "5.MD.C.5.b", True, "9 cm³")]) == ({}, {})
 

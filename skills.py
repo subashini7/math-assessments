@@ -202,6 +202,7 @@ def record(papers, again=None):
             if q.get("right") is not None and cause_of(q) != "slip":
                 r["method"].append((p.get("date") or "", q["right"] or cause_of(q) == "units"))
             if q.get("right") is not None:
+                r.setdefault("reasons", []).append(q.get("reason"))
                 r["history"].append((p.get("date") or "", q["right"]))
                 r["asked"].update(q.get("learning_component_ids") or [])
                 for cid in q.get("learning_component_ids") or []:
@@ -225,6 +226,10 @@ def record(papers, again=None):
                         if c not in r["asked"]}
         r["asked"] = sorted(r["asked"])
         r["last_asked"] = max(h[-1][0], part_asked.get(code, "")) if h else None
+        # Asked only to check what a failing skill rests on (and since, for review): an
+        # easier skill that comes back only if a skill resting on it fails again
+        reasons = set(r.pop("reasons", []))
+        r["check_only"] = "failure-prereq" in reasons and reasons <= {"failure-prereq", "review"}
     for e in ask_again(papers, again):
         if e["standard"] in by:
             r = by[e["standard"]]
@@ -507,6 +512,11 @@ def plan_tests(rec, comp=None, base_grade=None, n=10, quota=None, coverage_grade
         for code, r in rec.items():
             streak, last = r.get("streak", 0), r.get("last_asked")
             if not streak or not last or code in no_sheet:
+                continue
+            # A foundation check answered right has done its job: an easier skill is
+            # not reviewed for its own sake. It is asked again only if a skill resting
+            # on it fails again (the walk in FAILURE below).
+            if r.get("check_only"):
                 continue
             gap = REVIEW_AFTER_DAYS[min(streak, len(REVIEW_AFTER_DAYS)) - 1]
             days = (day - datetime.date.fromisoformat(last)).days

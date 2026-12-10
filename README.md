@@ -221,7 +221,10 @@ out (4 / 3 / 1 / 2 of ten questions; unused slots go to the others):
   useful as what is.
 - **Review** — spaced repetition. A skill whose last answer was right comes
   back 2 days after one right answer in a row, then 7, 21 and 60 days. Most
-  overdue first, asked with new numbers rather than as a copy.
+  overdue first, asked with new numbers rather than as a copy. An easier skill
+  asked only to check what a failing one rests on is not reviewed: answered
+  right, it has done its job, and comes back only if a skill resting on it
+  fails again.
 
 Without the quota the sheet fills entirely with failures: known gaps get
 re-tested and nothing new is ever discovered.
