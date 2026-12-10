@@ -127,7 +127,7 @@ function childRow(child) {
   const toggle = li.querySelector(".sheets-toggle"), list = li.querySelector(".sheet-list");
   toggle.addEventListener("click", () => {
     list.hidden = !list.hidden;
-    toggle.setAttribute("aria-expanded", String(!list.hidden));
+    sheetsLabel(toggle, list);
   });
   fillSheets(li, child);
   return li;
@@ -228,11 +228,18 @@ async function loadSummaries() {
   for (const s of await data.sheetSummaries(sb)) (sheetsOf[s.child_id] ??= []).push(s);
 }
 
-// The "Sheets (n)" link and its list, newest first, each with "Print again".
+// "Show sheets (n)" or "Hide sheets (n)", with an arrow that turns as the list opens.
+function sheetsLabel(toggle, list) {
+  toggle.querySelector(".label").textContent = `${list.hidden ? "Show" : "Hide"} sheets (${toggle.dataset.count})`;
+  toggle.setAttribute("aria-expanded", String(!list.hidden));
+}
+
+// The "Show sheets (n)" link and its list, newest first, each with "Print again".
 function fillSheets(li, child) {
   const mine = sheetsOf[child.id] ?? [];
   const toggle = li.querySelector(".sheets-toggle"), list = li.querySelector(".sheet-list");
-  toggle.textContent = `Sheets (${mine.length})`;
+  toggle.dataset.count = mine.length;
+  sheetsLabel(toggle, list);
   toggle.hidden = mine.length === 0;
   // Newest first: by when made, then by letter (sheets made on the same day, or
   // imported with one date, still come out F, E, D ...; "AA" after "Z").

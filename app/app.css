@@ -145,7 +145,12 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
 .made-now a { color: var(--accent); font-weight: 600; }
 
 /* ---- the child's sheets, under the card */
-.sheets-toggle { padding: 4px 0; font-size: 0.9rem; }
+.sheets-toggle { padding: 6px 0; font-size: 0.9rem; color: var(--accent); font-weight: 600;
+  display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.sheets-toggle .label { text-decoration: underline; text-underline-offset: 3px; }
+.sheets-toggle .chev { width: 0; height: 0; border-left: 6px solid currentColor;
+  border-top: 5px solid transparent; border-bottom: 5px solid transparent; transition: transform 0.15s; }
+.sheets-toggle[aria-expanded="true"] .chev { transform: rotate(90deg); }
 .sheet-list { list-style: none; margin: 10px 0 0; padding: 0; border-top: 1px solid var(--line); }
 .sheet-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0;
                  border-bottom: 1px solid var(--line); font-size: 0.95rem; }
