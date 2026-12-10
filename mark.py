@@ -225,8 +225,8 @@ def _gap_filled(q, r):
     statement's numbers in it, so an answer that only looks like it is untouched.
     None when it does not apply."""
     import html
-    text = html.unescape(str(q.get("text") or "")).replace("\u00a0", " ")
-    text = re.sub(r"<[^>]+>", " ", text)
+    # Tags out before entities in, so a "<" in the question is not taken for a tag
+    text = html.unescape(re.sub(r"<[^>]+>", " ", str(q.get("text") or ""))).replace("\u00a0", " ")
     statement = next((part for part in re.split(r"(?<=[.?!])\s+", text) if "__" in part), None)
     if not statement:
         return None
@@ -237,8 +237,13 @@ def _gap_filled(q, r):
     if not any(t.rstrip(".,") in {n.rstrip(".,") for n in numbers} for t in tokens):
         return None
     drop = {w.rstrip(".,").lower() for w in words if w.strip(".,")}
-    rest = [t for t in tokens if t.rstrip(".,").lower() not in drop]
-    return " ".join(rest) if rest and len(rest) < len(tokens) else None
+    kept = [i for i, t in enumerate(tokens) if t.rstrip(".,").lower() not in drop]
+    # A copied statement keeps at least two of its pieces around one gap. One number
+    # alone is not a copy: "1 4/5" for "1 1/5 : 1 1/2 = __ : 1" is a mixed number,
+    # not 4/5 written after a copied 1.
+    if not kept or len(tokens) - len(kept) < 2 or kept != list(range(kept[0], kept[-1] + 1)):
+        return None
+    return " ".join(tokens[i] for i in kept)
 
 
 def judge(q, r):
