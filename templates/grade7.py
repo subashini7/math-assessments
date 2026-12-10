@@ -288,9 +288,8 @@ def can_make(r):
             return can_make(r)
         good = pick_letters([a for a, t in zip("ABC", sets) if t[1]]); rest = pick_letters([a for a, t in zip("ABC", sets) if not t[1]])
         return ask(f"Which sets of side lengths can make a triangle? Write all the letters. {listed([t[0] for t in sets])}", good, "The two shorter sides must add to more than the longest", wrong={"ABC": "Thought any three lengths make a triangle", rest: "Chose the ones that cannot"})
-    if r.random() < .5:
-        x, y = r.randint(20, 80), r.randint(20, 80)
-        return ask(f"Two angles of a triangle are {x}° and {y}°. How many degrees is the third?", 180 - x - y, f"180 – {x} – {y}", accept=[f"{180 - x - y}°"], wrong={180 - x: "Took away only one angle", 360 - x - y: "Used 360°", x + y: "Added the two angles"})
+    # The third angle of a triangle (the angles add to 180°) is 8.G.A.5, not this
+    # standard: the grade 8 template "Angles of a triangle" asks it
     x, y = r.sample(range(4, 13), 2)
     return ask(f"Two sides of a triangle are {x} cm and {y} cm. What is the longest whole number in cm that the third side can be?", x + y - 1, f"Less than {x} + {y}", wrong={x + y: "The sides would lie flat", max(x, y): "Gave the longer side", abs(x - y) + 1: "Gave the shortest it can be"})
 
@@ -959,13 +958,16 @@ def pct_steps(r):
 
 # ---- Samples
 # (who is asked and why, groups that are not like everyone)
-POP = [("students which lunch their school likes best", ["in the pizza line", "in the cooking club", "from one class"]), ("people how their town gets to work", ["at the train station", "from one store", "in a parking lot"]), ("students which sport their school likes best", ["on the soccer team", "at a tennis match", "on the swim team"])]
+# (what you want to know, who is asked, who "everyone" is, groups that lean one way)
+POP = [("which lunch students at your school like best", "students", "the whole school", ["in the pizza line", "in the cooking club", "from one class"]),
+       ("how people in your town get to work", "people", "the whole town", ["at the train station", "from one store", "in a parking lot"]),
+       ("which sport students at your school like best", "students", "the whole school", ["on the soccer team", "at a tennis match", "on the swim team"])]
 
 
 @template("7.SP.A.1", "3b3c20", "A fair sample")
 def fair_sample(r):
-    (t, bad), n = r.choice(POP), r.choice([20, 25, 30, 40, 50])
-    return choose(r, f"You can ask {n} {t}. Who should you ask?", f"{n} picked at random", {f"{n} {x}": "That group is not like everyone, so its answers would lean one way" for x in r.sample(bad, 2)}, "Everyone has the same chance of being picked")
+    (goal, who, whole, bad), n = r.choice(POP), r.choice([20, 25, 30, 40, 50])
+    return choose(r, f"You want to know {goal}. Who should you ask?", f"{n} at random from {whole}", {f"{n} {x}": "That group is not like everyone, so its answers would lean one way" for x in r.sample(bad, 2)}, "Everyone has the same chance of being picked")
 
 
 @template("7.SP.A.1", "f26b66", "Random samples")
@@ -976,8 +978,11 @@ def random_sample(r):
 
 @template("7.SP.A.2", "c5ae0d", "Use a sample to estimate")
 def use_sample(r):
-    n = r.choice([20, 25, 40, 50]); a = r.randint(3, n - 5); N = n * r.randint(6, 30); t = r.choice([("students", "walk to school"), ("bulbs", "do not work"), ("fish", "are trout"), ("voters", "want a new park")])
-    return ask(f"{a} of {n} {t[0]} picked at random {t[1]}. About how many of all {big(N)} is that?", a * N // n, f"{a}/{n} × {N}", wrong={a + N - n: "Added the same number to both", (n - a) * N // n: "Found the others", N // n: "Found how many samples fit"})
+    n = r.choice([20, 25, 40, 50]); a = r.randint(3, n - 5); N = n * r.randint(6, 30)
+    # (who, what the sample shows, what you would expect of everyone)
+    t = r.choice([("students", "walk to school", "to walk to school"), ("bulbs", "do not work", "not to work"),
+                  ("fish", "are trout", "to be trout"), ("voters", "want a new park", "to want a new park")])
+    return ask(f"In a random sample of {n} {t[0]}, {a} {t[1]}. How many of all {big(N)} {t[0]} would you expect {t[2]}?", a * N // n, f"{a}/{n} × {N}", wrong={a + N - n: "Added the same number to both", (n - a) * N // n: "Found the others", N // n: "Found how many samples fit"})
 
 
 @template("7.SP.A.2", "78dd86", "Samples differ")
