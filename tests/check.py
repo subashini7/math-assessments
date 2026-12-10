@@ -4,8 +4,9 @@ planned, filled, drawn, cropped or marked.
     python3 tests/check.py              # everything
     python3 tests/check.py --quick      # templates tried 30 times each instead of 200
 
-1. The tests: test_templates.py, test_layout.py, test_planner.py, and test_core.py,
-   which runs every step in core.py and fails if one touches a file.
+1. The tests: test_templates.py, test_layout.py, test_planner.py, test_core.py
+   (which runs every step in core.py and fails if one touches a file) and
+   test_next_sheet.py (the app's next sheet, while others wait to be marked).
 2. Every saved paper of every student is marked again from its saved readings, and
    every answer must get the same mark (right, wrong or held) as saved. Diagnoses
    are not compared: a person may have replaced the spec's from the working.
@@ -44,7 +45,8 @@ def say(ok, what):
 def tests(quick):
     for cmd in (["test_templates.py"] + (["--tries", "30"] if quick else []),
                 ["test_layout.py"], ["test_planner.py", "--student", students.everyone()[0].name],
-                ["test_core.py", "--student", students.everyone()[0].name]):
+                ["test_core.py", "--student", students.everyone()[0].name],
+                ["test_next_sheet.py", "--student", students.everyone()[0].name]):
         r = subprocess.run([sys.executable, *cmd], cwd=HERE, capture_output=True, text=True)
         last = [l for l in r.stdout.splitlines() if l.strip()][-1:] or [r.stderr.strip()[-200:]]
         say(r.returncode == 0, f"{cmd[0]}: {last[0]}")

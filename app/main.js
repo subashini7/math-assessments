@@ -336,7 +336,8 @@ async function nextSheet(child, li, button) {
     const url = pdfUrl(sheet.pdf);
     const box = li.querySelector(".made-now");
     box.querySelector(".made-what").textContent = `Sheet ${sheet.letter} is ready.` +
-      (got.unmarked.length ? ` Sheet ${got.unmarked.join(", ")} is not marked yet.` : "");
+      (got.unmarked.length ? ` It asks about other things than ${got.unmarked.length > 1 ? "sheets" : "sheet"} ` +
+        `${got.unmarked.join(", ")}, which ${got.unmarked.length > 1 ? "are" : "is"} not marked yet.` : "");
     box.querySelector(".open").href = url;
     box.querySelector(".open").target = "_blank";
     const dl = box.querySelector(".download");
