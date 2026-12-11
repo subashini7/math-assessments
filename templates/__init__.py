@@ -83,6 +83,13 @@ def choose(r, stem, right, others, work, figure=None):
                wrong={a: others[o] for a, o in zip(letters, options) if o != right and others[o]}, figure=figure)
 
 
+def true_false(statement, true, work, believed):
+    """'Is this true or false? <statement>'. `believed` is why a child would give
+    the other answer."""
+    return ask(f"Is this true or false? {nb(statement)}", "true" if true else "false", work,
+               accept=["T" if true else "F"], wrong={"false" if true else "true": believed})
+
+
 def forms(*equations):
     """An equation and the other ways of writing it that are just as good."""
     out = []
@@ -264,6 +271,9 @@ def load():
 # ---- Small things the grades share
 KIDS = ["Ana", "Ben", "Cara", "Dev", "Ella", "Finn", "Gia", "Hugo", "Iris", "Jack", "Kim", "Leo",
         "Maya", "Noah", "Omar", "Priya", "Rosa", "Sam", "Tara", "Zoe"]
+# The pronoun each story name takes, for a second sentence about the same child
+HE = {k: "he" for k in ("Ben", "Dev", "Finn", "Hugo", "Jack", "Leo", "Noah", "Omar", "Sam")}
+HE.update({k: "she" for k in KIDS if k not in HE})
 THINGS = ["apples", "books", "shells", "stickers", "marbles", "crayons", "cards", "beads", "stamps", "buttons"]
 ONES = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen " \
        "sixteen seventeen eighteen nineteen".split()

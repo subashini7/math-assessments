@@ -279,18 +279,18 @@ def write_number(r):
             wrong[10 * o] = f"Mixed up {words(n)} and {words(10 * o)}"
     else:
         wrong = {10 + t: f"Mixed up {words(n)} and {words(10 + t)}"} if o == 0 else {int(f"{o}{t}"): "Swapped the tens and ones", int(f"{t}0{o}"): "Wrote the tens in full, then the ones"}
-    return ask(f"Write this number with digits: {words(n)}.", n, f"{words(n)} is {n}", wrong=wrong)
+    return ask(f"Write {words(n)} as a number.", n, f"{words(n)} is {n}", wrong=wrong)
 
 
 @template("1.NBT.B.2.a", "bc0611 71ab99", "Ten ones make a ten")
 def ten_ones(r):
+    # Neither version has the answer in the question: the ten is shown, or made
     if r.random() < .5:
-        thing = r.choice(THINGS)
-        return ask(f"10 {thing} go in one bag. The bag holds 1 ten. How many ones is that?", 10, "1 ten is 10 ones",
-                   wrong={1: "Gave the number of tens"})
-    n = r.randint(1, 6)
-    return ask(f"You have 10 ones and {n} more ones. You swap 10 ones for a ten. How many tens do you have?", 1,
-               "10 ones make 1 ten", wrong={10: "Gave the number of ones", 10 + n: "Gave the whole number"})
+        return ask("This stick is 1 ten. How many ones make it?", 10, "1 ten is 10 ones",
+                   wrong={1: "Gave the number of tens"}, figure={"kind": "blocks", "tens": 1, "flat": True})
+    n, who = r.randint(1, 6), r.choice(KIDS)
+    return ask(f"{who} has {10 + n} cubes. {HE[who].capitalize()} snaps 10 of them together. How many tens did {HE[who]} make?", 1,
+               "10 ones make 1 ten", wrong={10 + n: "Gave all the cubes", n: "Gave the ones left over", 10: "Gave the number of ones"})
 
 
 @template("1.NBT.B.2.b", "b192af", "Teen numbers are a ten and some ones")
@@ -372,11 +372,12 @@ def story_add(r):
     a, b = r.randint(3, 11), r.randint(3, 9)
     k = r.randrange(3)
     if k == 0:
-        return ask(f"{who} has {a} {thing}. {who} gets {b} more. How many now?", a + b, f"{a} + {b}", wrong={abs(a - b): "Subtracted instead of adding"})
+        return ask(f"{who} has {a} {thing} and gets {b} more. How many {thing} does {who} have now?", a + b, f"{a} + {b}", wrong={abs(a - b): "Subtracted instead of adding"})
+    he, He = HE[who], HE[who].capitalize()
     if k == 1:
-        return ask(f"{who} has {a} {thing} and gets some more. Now {who} has {a + b}. How many did {who} get?", b, f"{a} + ? = {a + b}",
+        return ask(f"{who} has {a} {thing}. {He} gets some more, and now {he} has {a + b}. How many {thing} did {he} get?", b, f"{a} + ? = {a + b}",
                    wrong={2 * a + b: "Added the two numbers in the story"})
-    return ask(f"{who} has some {thing}, then gets {b} more. Now {who} has {a + b}. How many at the start?", a, f"? + {b} = {a + b}",
+    return ask(f"{who} has some {thing}. {He} gets {b} more, and now {he} has {a + b}. How many {thing} did {he} have at the start?", a, f"? + {b} = {a + b}",
                wrong={a + 2 * b: "Added the two numbers in the story"})
 
 
@@ -407,7 +408,7 @@ def story_difference(r):
     a = b + d
     w = r.choice(["more", "fewer"])
     p, q = (x, y) if w == "more" else (y, x)
-    return ask(f"{x} has {a} {thing}. {y} has {b}. How many {w} does {p} have than {q}?", d, f"{a} – {b}",
+    return ask(f"{x} has {a} {thing}. {y} has {b} {thing}. How many {w} {thing} does {p} have than {q}?", d, f"{a} – {b}",
                wrong={a + b: "Added instead of finding the difference", a if w == "more" else b: "Gave one child's number"})
 
 
@@ -416,9 +417,9 @@ def story_compare_add(r):
     x, y, thing = _two(r)
     b, d = r.randint(3, 11), r.randint(2, 8)
     if r.random() < .5:
-        t = f"{x} has {b} {thing}. {y} has {d} more than {x}. How many does {y} have?"
+        t = f"{x} has {b} {thing}. {y} has {d} more {thing} than {x}. How many {thing} does {y} have?"
     else:
-        t = f"{x} has {b} {thing}. {x} has {d} fewer than {y}. How many does {y} have?"
+        t = f"{x} has {b} {thing}. {x} has {d} fewer {thing} than {y}. How many {thing} does {y} have?"
     return ask(t, b + d, f"{b} + {d}", wrong={b - d: "Subtracted: read it as having fewer", d: "Gave the difference"})
 
 

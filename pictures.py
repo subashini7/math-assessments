@@ -195,6 +195,137 @@ def _draw_tenframe(c, fig, fx, fy, fw, fh):
     c.setFillColor(colors.black)
 
 
+@picture("tape")
+def _draw_tape(c, fig, fx, fy, fw, fh):
+    """Tape diagrams. `bars`: one or two bars, each a list of parts {"label", "w"}
+    (w sets the part's length; "dashed" draws a part still to find). `names` labels
+    the bars on the left; `total` is shown with a bracket over the first bar."""
+    bars, names, total = fig["bars"], fig.get("names"), fig.get("total")
+    assert 1 <= len(bars) <= 2 and all(bars), fig
+    left = 24 if names else 2
+    longest = max(sum(p["w"] for p in b) for b in bars)
+    unit = (fw - left - 4) / longest
+    h = min(16, (fh - (14 if total else 4)) / len(bars) - 6)
+    y = fy + fh - (16 if total else 4) - h
+    c.setLineWidth(.8)
+    for i, b in enumerate(bars):
+        x = fx + left
+        if names:
+            _text(c, fx + 1, y + h / 2, names[i], 7.5, align="l")
+        for part in b:
+            w = part["w"] * unit
+            c.setDash(*((2, 2),) if part.get("dashed") else ())
+            c.setFillColor(colors.white if part.get("dashed") else PALE)
+            c.rect(x, y, w, h, stroke=1, fill=1)
+            c.setDash()
+            _text(c, x + w / 2, y + h / 2, part["label"], 8)
+            x += w
+        if i == 0 and total is not None:
+            x0, x1, yb = fx + left, x, y + h + 3
+            c.line(x0, yb, x0, yb + 4); c.line(x1, yb, x1, yb + 4); c.line(x0, yb + 4, x1, yb + 4)
+            _text(c, (x0 + x1) / 2, yb + 10, total, 8)
+        y -= h + 8
+    c.setFillColor(colors.black)
+
+
+@picture("area")
+def _draw_area(c, fig, fx, fy, fw, fh):
+    """An area model of a product: `cols` and `rows` are the parts of the two
+    factors (written along the top and left), `cells` the part products, row by row,
+    "?" for the one to find."""
+    cols, rows, cells = fig["cols"], fig["rows"], fig["cells"]
+    assert len(cells) == len(rows) and all(len(r) == len(cols) for r in cells), fig
+    left, top = 16, 11
+    W, H = fw - left - 2, fh - top - 2
+    # Wider for the bigger part, but never so thin a number will not fit
+    share = lambda vs, room: [room * (0.5 + 0.5 * v / sum(vs)) / (0.5 * len(vs) + 0.5) for v in vs]
+    ws, hs = share(cols, W), share(rows, H)
+    x0, y0 = fx + left, fy + fh - top
+    c.setLineWidth(.8)
+    x = x0
+    for j, w in enumerate(ws):
+        _text(c, x + w / 2, y0 + 5, cols[j], 7.5)
+        x += w
+    y = y0
+    for i, h in enumerate(hs):
+        _text(c, fx + left / 2, y - h / 2, rows[i], 7.5)
+        x = x0
+        for j, w in enumerate(ws):
+            v = cells[i][j]
+            c.setFillColor(colors.white if v == "?" else PALE); c.rect(x, y - h, w, h, stroke=1, fill=1)
+            _text(c, x + w / 2, y - h / 2, v, 8)
+            x += w
+        y -= h
+    c.setFillColor(colors.black)
+
+
+@picture("dnl")
+def _draw_dnl(c, fig, fx, fy, fw, fh):
+    """A double number line: `top` and `bottom` labels at the same equally spaced
+    ticks ("?" for the one to find), with `top_name` and `bottom_name` at the right."""
+    top, bottom = fig["top"], fig["bottom"]
+    assert len(top) == len(bottom) >= 2, fig
+    named = fig.get("top_name") or fig.get("bottom_name")
+    x0, x1 = fx + 9, fx + fw - (22 if named else 9)
+    ya, yb = fy + fh * .68, fy + fh * .30
+    size = 7.5 if (x1 - x0) / (len(top) - 1) >= 20 else 6.5
+    c.setLineWidth(.8)
+    for y in (ya, yb):
+        c.line(x0 - 3, y, x1 + 3, y)
+    for k, (a, b) in enumerate(zip(top, bottom)):
+        x = x0 + (x1 - x0) * k / (len(top) - 1)
+        c.line(x, ya - 3, x, ya + 3); c.line(x, yb - 3, x, yb + 3)
+        _text(c, x, ya + 9, a, size); _text(c, x, yb - 10, b, size)
+    _text(c, x1 + 7, ya, fig.get("top_name", ""), 7.5, align="l")
+    _text(c, x1 + 7, yb, fig.get("bottom_name", ""), 7.5, align="l")
+    c.setFillColor(colors.black)
+
+
+@picture("bond")
+def _draw_bond(c, fig, fx, fy, fw, fh):
+    """A number bond: the whole in a circle at the top, joined to its two parts below.
+    `whole`, and `parts` [a, b] with None for the one to find (drawn empty)."""
+    whole, parts = fig["whole"], fig["parts"]
+    assert len(parts) == 2 and sum(p is None for p in parts) <= 1, fig
+    r = min(fh / 4.6, fw / 6, 13)
+    top = (fx + fw / 2, fy + fh - r - 2)
+    low = [(fx + fw / 2 - 2.4 * r, fy + r + 2), (fx + fw / 2 + 2.4 * r, fy + r + 2)]
+    c.setLineWidth(1)
+    for x, y in low:
+        c.line(top[0], top[1] - r, x, y + r)
+    for (x, y), v in [(top, whole), *zip(low, parts)]:
+        c.setFillColor(colors.white if v is None else PALE)
+        c.circle(x, y, r, stroke=1, fill=1)
+        if v is not None:
+            _text(c, x, y, v, 10)
+    c.setFillColor(colors.black)
+
+
+@picture("cuts")
+def _draw_cuts(c, fig, fx, fy, fw, fh):
+    """Two squares the same size, each cut into equal parts a different way, with a
+    name under each. `items`: [{"label", "cut"}], cut one of "down", "across",
+    "diagonal" (2 parts) or "grid", "strips", "x" (4 parts)."""
+    items = fig["items"]
+    assert len(items) == 2 and all(it["cut"] in ("down", "across", "diagonal", "grid", "strips", "x") for it in items), fig
+    s = min((fw - 16) / 2, fh - 13)
+    gap = fw - 2 * s
+    y0 = fy + 11 + (fh - 11 - s) / 2
+    c.setFont("Helvetica-Bold", 8)
+    for i, it in enumerate(items):
+        x0 = fx + gap / 3 + i * (s + gap / 3)
+        c.setFillColor(PALE); c.rect(x0, y0, s, s, stroke=1, fill=1)
+        cut, x1, y1, xm, ym = it["cut"], x0 + s, y0 + s, x0 + s / 2, y0 + s / 2
+        lines = {"down": [(xm, y0, xm, y1)], "across": [(x0, ym, x1, ym)], "diagonal": [(x0, y0, x1, y1)],
+                 "grid": [(xm, y0, xm, y1), (x0, ym, x1, ym)],
+                 "strips": [(x0 + k * s / 4, y0, x0 + k * s / 4, y1) for k in (1, 2, 3)],
+                 "x": [(x0, y0, x1, y1), (x0, y1, x1, y0)]}[cut]
+        for ln in lines:
+            c.line(*ln)
+        c.setFillColor(colors.black)
+        c.drawCentredString(xm, y0 - 9, it["label"])
+
+
 @picture("lengths")
 def _draw_lengths(c, fig, fx, fy, fw, fh):
     """Strips to compare or order. `items`: label and length; `units`: True also lays
@@ -397,9 +528,22 @@ def _draw_digital(c, fig, fx, fy, fw, fh):
 
 @picture("blocks")
 def _draw_blocks(c, fig, fx, fy, fw, fh):
-    """Base-ten blocks: hundreds (0-4), tens (0-10) and ones (0-15)."""
+    """Base-ten blocks: hundreds (0-4), tens (0-10) and ones (0-15). flat=True lays
+    up to 3 tens down across the picture, large, when there is nothing else to show."""
     hu, te, on = fig.get("hundreds", 0), fig.get("tens", 0), fig.get("ones", 0)
     assert hu <= 4 and te <= 10 and on <= 15 and hu + te + on, fig
+    if fig.get("flat"):
+        # Tens lying down, one above the other, wide enough to count each square
+        assert not hu and not on and te <= 3, fig
+        u = min((fw - 4) / 10, (fh - 4) / (te * 1.6), 10)
+        c.setLineWidth(.5)
+        for k in range(te):
+            x0, y0 = fx + (fw - 10 * u) / 2, fy + fh / 2 + (te / 2 - k - .8) * u * 1.6
+            c.setFillColor(PALE); c.rect(x0, y0, 10 * u, u, stroke=1, fill=1)
+            for j in range(1, 10):
+                c.line(x0 + j * u, y0, x0 + j * u, y0 + u)
+        c.setFillColor(colors.black)
+        return
     u = 2.6 if hu else 4.6
     y = fy + fh - 2 - 10 * u
     c.setLineWidth(.35)

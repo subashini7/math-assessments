@@ -1167,3 +1167,40 @@ def features(r):
         a = r.randint(1, 9); n = r.choice([8, 10, 12, 15]); return ask(f"A pattern starts {a}, {a + 10}, {a + 20} and adds 10 each time. What is the ones digit of the {n}th number?", a, "Adding 10 does not change the ones digit", wrong={0: "Thought adding 10 makes the ones 0", a + 10 * (n - 1): "Gave the whole number"})
     a = r.choice([1, 2, 3, 4, 6, 7, 8, 9]); L = [a, a + 5, a + 10, a + 15]; n = r.choice([9, 11, 10, 12]); v = (a + 5 * (n - 1)) % 10
     return ask(f"A pattern starts {', '.join(map(str, L))} and adds 5 each time. What is the ones digit of the {n}th number?", v, f"The ones digits go {a % 10}, {(a + 5) % 10}, {a % 10}, {(a + 5) % 10}", wrong={(v + 5) % 10: "One step out", 5: "Gave the number added", 0: "Thought counting by 5 always ends in 5 or 0"})
+
+
+# ---- Kinds of question from Illustrative Mathematics and Eureka Math (written here)
+@template("4.NBT.B.5", "bb6ce8", "An area model of a 2-digit product")
+def area_model(r):
+    a1, a2, b1, b2 = r.randint(1, 9), r.randint(1, 9), r.randint(1, 9), r.randint(1, 9)
+    a, b = 10 * a1 + a2, 10 * b1 + b2
+    cells = [[a1 * 10 * b1 * 10, a2 * b1 * 10], [a1 * 10 * b2, a2 * b2]]
+    i, j = r.randrange(2), r.randrange(2)
+    ans = cells[i][j]
+    shown = [[("?" if (x, y) == (i, j) else f"{v:,}") for y, v in enumerate(row)] for x, row in enumerate(cells)]
+    digits = [[a1 * b1, a2 * b1], [a1 * b2, a2 * b2]][i][j]
+    return ask(f"The area model shows {a} × {b}. What number goes where the ? is?", ans,
+               f"{[a1 * 10, a2][j]} × {[b1 * 10, b2][i]}", accept=[f"{ans:,}"],
+               wrong={digits: "Left out the zeros of the tens" } if digits != ans else {},
+               figure={"kind": "area", "cols": [a1 * 10, a2], "rows": [b1 * 10, b2], "cells": shown})
+
+
+@template("4.NBT.B.5", "bb6ce8", "The best estimate of a product")
+def estimate_mul(r):
+    def near():
+        while True:
+            n = r.randint(12, 98)
+            if n % 10 not in (0, 5):
+                return n
+    a, b = near(), near()
+    best = round(a, -1) * round(b, -1)
+    others = {f"{best // 10:,}": "Lost a zero", f"{best * 10:,}": "Added a zero too many"}
+    return choose(r, f"Which is the best estimate of {a} × {b}?", f"{best:,}", others, f"About {round(a, -1)} × {round(b, -1)}")
+
+
+@template("4.NF.C.5", "09f9db", "True or false: tenths and hundredths")
+def tf_tenths(r):
+    n = r.randint(1, 9); true = r.random() < .5
+    other = f"{10 * n}/100" if true else r.choice([f"{n}/100", f"{n + 10}/100"])
+    return true_false(f"{n}/10 = {other}", true, f"{n} tenths is {10 * n} hundredths",
+                      "Thought tenths and hundredths with the same top are equal" if not true else "Did not see 1 tenth is 10 hundredths")

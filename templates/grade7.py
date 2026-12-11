@@ -1149,3 +1149,13 @@ def simulate(r):
         trials = [[r.randint(0, 9) for _ in range(2)] for _ in range(10)]; v = sum(map(hit, trials))
     L = ", ".join(f"{a}{c}" for a, c in trials); one = sum(any(x < p * 2 for x in t) for t in trials)
     return ask(f"In a list of random digits, 0 to {2 * p - 1} mean a goal. Each pair is two kicks: {L}. Use the 10 pairs to estimate the chance of two goals in two kicks.", frac(F(v, 10)), f"{v} of the 10 pairs {'has' if v == 1 else 'have'} two goals", accept=[f"{v}/10", d_(F(v, 10)), f"{10 * v}%"], wrong={frac(F(one, 10)): "Counted pairs with at least one goal", frac(F(sum(x < 2 * p for t in trials for x in t), 20)): "Counted single kicks, not pairs", frac(F(10 - v, 10)): "Counted the pairs that miss"})
+
+
+# ---- Kinds of question from Illustrative Mathematics and Eureka Math (written here)
+@template("7.EE.B.4.a", "9d36a7", "Solve p(x + q) = r from a tape diagram")
+def tape_2step(r):
+    k, x, c = r.randint(2, 5), r.randint(2, 12), r.randint(1, 9)
+    t = k * (x + c)
+    return ask("The tape diagram shows equal parts. What is x?", x, f"{t} ÷ {k} = {x + c}, then take away {c}",
+               wrong={x + c: f"Found x + {c}, not x", **({(t - c) // k: f"Took away {c} before sharing"} if (t - c) % k == 0 else {})},
+               figure={"kind": "tape", "bars": [[{"label": f"x + {c}", "w": 1} for _ in range(k)]], "total": str(t)})

@@ -1134,3 +1134,27 @@ def best_centre(r):
 def best_spread(r):
     v = sorted(r.sample(range(10, 22), 7)); o = r.randint(60, 90); s = v[:-1] + [o]; _, q1, _, q3, _ = pictures.five_numbers(s); g = s[-1] - s[0]; i = F(str(q3)) - F(str(q1))
     return ask(f"The data are {', '.join(map(str, s))}. The range is {g} and the interquartile range is {mixed(i)}. Which number is hardly changed if {o} is taken out?", mixed(i), f"The range would fall to {s[-2] - s[0]}", wrong={g: f"The range uses the {o}, so it changes most", o: "Gave the value taken out"})
+
+
+# ---- Kinds of question from Illustrative Mathematics and Eureka Math (written here)
+@template("6.EE.B.7", "e50eda 1981017", "Solve from a tape diagram")
+def tape_eq(r):
+    if r.random() < .5:
+        k, x = r.randint(3, 6), r.randint(3, 15); t = k * x
+        return ask("The tape diagram shows equal parts. What is x?", x, f"{t} ÷ {k}", wrong={t * k: "Multiplied instead of dividing", t - k: "Took away instead of dividing"},
+                   figure={"kind": "tape", "bars": [[{"label": "x", "w": 1} for _ in range(k)]], "total": str(t)})
+    p, x = r.randint(4, 30), r.randint(5, 40)
+    return ask("What is x?", x, f"{x + p} – {p}", wrong={x + 2 * p: "Added instead of taking away"},
+               figure={"kind": "tape", "bars": [[{"label": "x", "w": max(x, p) * 1.2}, {"label": str(p), "w": max(p, x * .4)}]], "total": str(x + p)})
+
+
+@template("6.RP.A.3.c", "c75962", "Percent on a double number line")
+def dnl_percent(r):
+    step = r.choice([20, 25]); n = 100 // step
+    t = r.choice([20, 40, 60, 80, 120, 200]) if step == 25 else r.choice([10, 20, 30, 40, 50, 60])
+    k = r.randint(1, n - 1); p = k * step; v = t * p // 100
+    tops = ["0"] + ["" for _ in range(n - 1)] + [str(t)]; tops[k] = "?"
+    bottoms = [f"{i * step}%" for i in range(n + 1)]
+    return ask(f"What is {p}% of {t}?", v, f"{p}% is {k} of the {n} equal steps to {t}",
+               wrong={p: "Gave the percent", v + t // n: "Counted one step too many"},
+               figure={"kind": "dnl", "top": tops, "bottom": bottoms})

@@ -58,28 +58,30 @@ def write9(r):
     n = r.randint(1, 8); return ask(f"What number comes after {n}?", n + 1, f"{n}, {n + 1}", wrong={n - 1: "Gave the number before", n: "Gave the same number"})
 
 
-@template("K.CC.B.4.b", "0a287b", "Moving things does not change how many")
-def moved(r):
-    n, s = r.randint(5, 10), r.choice(COUNT); return ask(f"These {s}s are put in a circle. How many are there now?", n, "Moving them does not change how many", wrong={**near(n), 0: "Thought moving them changes the number"}, figure=objects((n, s, "line", "")))
-
-
-@template("K.CC.B.4.b", "77eec3", "Count from either end")
-def other_end(r):
-    n, s = r.randint(5, 10), r.choice(COUNT)
-    return ask("Count from the left. Now count from the right. How many?", n, "It is the same from either end", wrong={**near(n), 1: "Thought counting back ends at 1"}, figure=objects((n, s, "line", "")))
+@template("K.CC.B.4.b", "0a287b 77eec3", "Moving things does not change how many")
+def same_either_way(r):
+    # The same things, one child's in a line and the other's in a ring: the child has
+    # to see that the arrangement changes nothing. Counting both is fine; it agrees.
+    n, s = r.randint(4, 6), r.choice(COUNT)                   # few enough to count in a half-width line
+    a, b = r.sample([k for k in KIDS if len(k) <= 4], 2)
+    return choose(r, f"{a}'s {s}s are in a line, {b}'s in a ring. Who has more?", "Same",
+                  {a: "Thought a line has more", b: "Thought a ring has more"},
+                  "The same number, just moved", figure=objects((n, s, "line", a), (n, s, "circle", b)))
 
 
 @template("K.CC.B.4.b", "f94841", "The last number is how many")
 def last_number(r):
-    n = r.randint(4, 10); who = r.choice(KIDS); t = r.choice(THINGS)
-    return ask(f"{who} counts all the {t}: {', '.join(map(str, range(1, n + 1)))}. How many {t} are there?", n, "The last number tells how many", wrong={1: "Gave the first number", n + 1: "Gave the next number", n * (n + 1) // 2: "Added the numbers"})
+    # The last number said when counting tells how many
+    n, s, who = r.randint(4, 9), r.choice(COUNT), r.choice(KIDS)
+    return ask(f"{who} counted the {s}s. How many {s}s are there?", n, "The last number tells how many",
+               wrong={1: "Gave the first number", n + 1: "Gave the next number"}, figure=objects((n, s, "line", "")))
 
 
 @template("K.CC.B.4.c", "688e70", "One more")
 def one_more(r):
     n, s = r.randint(3, 12), r.choice(COUNT); t = r.choice(THINGS)
     if r.random() < .5:
-        n = min(n, 10); return ask(f"One more {s} comes. How many now?", n + 1, f"{n}, then {n + 1}", wrong={n: "Did not count the new one", n + 2: "Counted one too many", 1: "Gave only the new one"}, figure=objects((n, s, "line", "")))
+        n = min(n, 9); return ask(f"Draw one more {s}. How many are there now?", n + 1, f"{n}, then {n + 1}", wrong={n: "Did not count the new one", n + 2: "Counted one too many", 1: "Gave only the new one"}, figure=objects((n, s, "line", "")))
     return ask(f"There are {n} {t}. Put in one more. How many now?", n + 1, f"{n}, then {n + 1}", wrong={n: "Did not count the new one", n - 1: "Took one away", n + 2: "Counted one too many"})
 
 
@@ -292,14 +294,15 @@ def order_groups(r):
 # ---- Ten and some more
 @template("K.NBT.A.1", "ec5ef2", "Ten and some more make a number")
 def compose(r):
-    k = r.randint(1, 9)
-    return ask(f"What number is 10 and {k} more?", 10 + k, f"10 and {k} is {10 + k}", wrong={int(f"10{k}"): "Wrote the two numbers side by side", k: "Left out the ten", 9 + k: "Counted the ten again"})
+    k, who, t = r.randint(1, 9), r.choice(KIDS), r.choice(THINGS)
+    return ask(f"{who} has 10 {t}. {HE[who].capitalize()} gets {k} more. How many {t} does {HE[who]} have now?", 10 + k, f"10 and {k} is {10 + k}", wrong={int(f"10{k}"): "Wrote the two numbers side by side", k: "Left out the ten", 9 + k: "Counted the ten again"})
 
 
 @template("K.NBT.A.1", "d2918c", "Take a number apart into ten and more")
 def decompose(r):
-    k = r.randint(1, 9)
-    return ask(f"{10 + k} is 10 and how many more?", k, f"{10 + k} is 10 and {k}", wrong={10 + k: "Gave the whole number", 1: "Gave the first digit", k + 1: "One too many"})
+    k, t = r.randint(1, 9), r.choice(THINGS)
+    return ask(f"There are {10 + k} {t}. 10 are in a bag. How many are not in the bag?", k, f"{10 + k} is 10 and {k}",
+               wrong={10 + k: "Gave the whole number", 10: "Gave the ten in the bag", k + 1: "One too many"})
 
 
 @template("K.NBT.A.1", "901c35", "Read a teen number from ten-frames")
@@ -331,24 +334,30 @@ def _pic(r, a, b):
 
 @template("K.OA.A.1", "39fb55", "Write adding")
 def add_expr(r):
-    a, b = _add(r); s, t, fig = _pic(r, a, b); return ask(f"{nb(f'{a} {s}s')} and {nb(f'{b} {t}s')}. Write it with +.", f"{a} + {b}", f"{a} and {b}", accept=[f"{b} + {a}", f"{a} + {b} = {a + b}", f"{b} + {a} = {a + b}"], wrong={f"{a} – {b}": "Wrote taking away", a + b: "Wrote only the answer"}, figure=fig)
+    a, b = _add(r); s, t, fig = _pic(r, a, b); return ask("Write a number sentence with + for the picture.", f"{a} + {b}", f"{a} and {b}", accept=[f"{b} + {a}", f"{a} + {b} = {a + b}", f"{b} + {a} = {a + b}"], wrong={f"{a} – {b}": "Wrote taking away", a + b: "Wrote only the answer"}, figure=fig)
 
 
 @template("K.OA.A.1", "2ad5b1", "Finish an adding sentence")
 def add_eq(r):
-    a, b = _add(r); s, t, fig = _pic(r, a, b); k = r.randrange(2)
-    return ask(f"Write the missing number. {nb(f'{a} + {b} = __' if k else f'{a} + __ = {a + b}')}", a + b if k else b, f"{a} + {b} = {a + b}", wrong={(a if k else a + b): "Gave a number that is already there" if k else "Gave how many in all", (a + b + 1 if k else b + 1): "Counted one twice"}, figure=fig)
+    # Kindergarten puts together and asks how many in all; a missing part (3 + __ = 8)
+    # is grade 1, and in kindergarten only on a number bond
+    a, b = _add(r); s, t, fig = _pic(r, a, b)
+    return ask(f"How many in all? {nb(f'{a} + {b} = __')}", a + b, f"{a} + {b} = {a + b}",
+               wrong={a: "Gave a number that is already there", a + b + 1: "Counted one twice"}, figure=fig)
 
 
 @template("K.OA.A.1", "895a23", "Write taking away")
 def sub_expr(r):
-    a = r.randint(4, 10); b = r.randint(2, a - 1); t = r.choice(["birds", "frogs", "cats", "ducks"]); return ask(f"{a} {t}. {b} go away. Write it with –.", f"{a} – {b}", f"{a} take away {b}", accept=[f"{a} – {b} = {a - b}"], wrong={f"{a} + {b}": "Wrote adding", f"{b} – {a}": "Wrote the numbers the wrong way round", a - b: "Wrote only the answer"})
+    a = r.randint(4, 10); b = r.randint(2, a - 1)
+    t, where, go = r.choice([("birds", "sit on a fence", "fly away"), ("frogs", "sit on a log", "hop away"),
+                             ("ducks", "swim in a pond", "swim away"), ("cats", "sit on a wall", "run away")])
+    return ask(f"{a} {t} {where}. {b} {go}. Write a number sentence with –.", f"{a} – {b}", f"{a} take away {b}", accept=[f"{a} – {b} = {a - b}"], wrong={f"{a} + {b}": "Wrote adding", f"{b} – {a}": "Wrote the numbers the wrong way round", a - b: "Wrote only the answer"})
 
 
 @template("K.OA.A.1", "3ecee7", "Finish a taking-away sentence")
 def sub_eq(r):
     a = r.randint(3, 10); b = r.randint(1, a - 1); s = r.choice(COUNT)
-    return ask(f"Take away {b}. Write the missing number. {nb(f'{a} – {b} = __')}", a - b, f"{a} take away {b} is {a - b}", wrong={a: "Took nothing away", b: "Gave the number taken away", a - b + 1: "Took away one too few"}, figure=objects((a, s, "line", "")))
+    return ask(f"There are {a} {s}s. Cross out {b}. How many are left? {nb(f'{a} – {b} = __')}", a - b, f"{a} take away {b} is {a - b}", wrong={a: "Took nothing away", b: "Gave the number taken away", a - b + 1: "Took away one too few"}, figure=objects((a, s, "line", "")))
 
 
 @template("K.OA.A.2", "10c585", "Add within 10")
@@ -409,7 +418,7 @@ def eq9(r):
 
 @template("K.OA.A.4", "af9a99", "Fill the ten-frame")
 def frame10(r):
-    n = r.randint(1, 9); return ask("How many more dots fill the frame?", 10 - n, f"{n} and {10 - n} make 10", wrong={n: "Counted the dots that are there", 10: "Counted every box", 11 - n: "Counted one too many"}, figure={"kind": "tenframe", "n": [n]})
+    n = r.randint(1, 9); return ask("How many boxes are empty?", 10 - n, f"{n} and {10 - n} make 10", wrong={n: "Counted the dots that are there", 10: "Counted every box", 11 - n: "Counted one too many"}, figure={"kind": "tenframe", "n": [n]})
 
 
 @template("K.OA.A.4", "e3d2b0", "How many more make 10")
@@ -422,6 +431,25 @@ def eq_to10(r):
     n = r.randint(1, 9); return ask(f"Write the missing number. {nb(r.choice([f'{n} + __ = 10', f'__ + {n} = 10', f'10 = {n} + __']))}", 10 - n, f"{n} and {10 - n} make 10", wrong={10 + n: "Added", n: "Copied the number", 11 - n: "Counted one too many"})
 
 
+def _bond(r, whole):
+    # A number bond as taught in many kindergartens: the whole joined to its two
+    # parts, one part left empty
+    a = r.randint(1, whole - 1)
+    return ask("What is the missing number?", whole - a, f"{a} and {whole - a} make {whole}",
+               wrong={whole: "Gave the whole", whole + a: "Added the whole and the part", a: "Copied the part that is there"},
+               figure={"kind": "bond", "whole": whole, "parts": [a, None] if r.random() < .5 else [None, a]})
+
+
+@template("K.OA.A.3", "748cd8", "Number bonds")
+def bond(r):
+    return _bond(r, r.randint(4, 9))
+
+
+@template("K.OA.A.4", "e3d2b0", "Number bonds for 10")
+def bond10(r):
+    return _bond(r, 10)
+
+
 @template("K.OA.A.5", "ed56ad", "Add within 5")
 def add5(r):
     a = r.randint(0, 5); b = r.randint(0, 5 - a); return ask(f"{nb(f'{a} + {b} = __')}", a + b, f"{a} and {b} is {a + b}", wrong={a + b + 1: "Counted one too many", abs(a - b): "Took away", **({a + b - 1: "Counted one too few"} if a + b else {})})
@@ -430,3 +458,12 @@ def add5(r):
 @template("K.OA.A.5", "7d8ac5", "Take away within 5")
 def sub5(r):
     a = r.randint(1, 5); b = r.randint(0, a); return ask(f"{nb(f'{a} – {b} = __')}", a - b, f"{a} take away {b} is {a - b}", wrong={a + b: "Added", a - b + 1: "Took away one too few", b: "Gave the number taken away"})
+
+
+# ---- Kinds of question from Illustrative Mathematics and Eureka Math (written here)
+@template("K.CC.C.6", "61fbfd 80c711", "Compare two ten-frames")
+def frames_compare(r):
+    a = r.randint(2, 10); b = a if r.random() < .25 else r.choice([x for x in range(1, 11) if x != a])
+    right = "the top one" if a > b else "the bottom one" if b > a else "the same"
+    others = {o: ("Did not count both frames" if o != "the same" else "Thought they had the same") for o in ("the top one", "the bottom one", "the same") if o != right}
+    return choose(r, "Which frame has more dots?", right, others, f"{a} and {b}", figure={"kind": "tenframe", "n": [a, b]})

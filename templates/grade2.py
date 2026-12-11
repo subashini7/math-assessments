@@ -71,11 +71,18 @@ def parts_whole(r):
 
 @template("2.G.A.3", "0b1316", "Equal shares can look different")
 def same_share(r):
-    n, w = r.choice([(2, "half"), (4, "fourth")])
-    thing = r.choice(["squares", "sandwiches", "cards", "cakes"])
-    return choose(r, f"Two {thing} are the same size. Each is cut a different way into {n} equal parts. Next to one {w} of the second, one {w} of the first is",
-                  "the same size", {"bigger": "Thought a different shape means a different size", "smaller": "Thought a different shape means a different size"},
-                  "Equal parts of equal wholes are equal")
+    # Two named wholes in a picture, each cut a different way: no "first" and
+    # "second" to keep track of, and the cuts are there to see. "Half" and
+    # "fourth" already say the parts are equal, which leaves room beside the picture.
+    (w, cuts), thing = r.choice([("half", ["down", "across", "diagonal"]), ("fourth", ["grid", "strips", "x"])]), \
+        r.choice(["cakes", "squares", "cards"])
+    a, b = r.sample(KIDS, 2)
+    ca, cb = r.sample(cuts, 2)
+    bigger = "Thought a different shape means a different size"
+    return choose(r, f"Both {thing} are the same size. Whose {w} is bigger?",
+                  "Same", {f"{a}'s": bigger, f"{b}'s": bigger},
+                  "Equal parts of equal wholes are equal",
+                  figure={"kind": "cuts", "items": [{"label": a, "cut": ca}, {"label": b, "cut": cb}]})
 
 
 # ---- Measurement
@@ -255,7 +262,9 @@ def money_add(r):
     while sum(coins) >= 100:
         coins = sorted(r.choices([25, 10, 5, 1], k=5), reverse=True)
     v = sum(coins)
-    return ask("How much money is this? Use the ¢ sign.", f"{v}¢", " + ".join(map(str, coins)), unit="¢", need_unit=True,
+    # Which sign to use is part of the standard, so the question does not say
+    return ask("How much money is this?", f"{v}¢", " + ".join(map(str, coins)), unit="¢", need_unit=True,
+               accept=[f"${v / 100:.2f}", f"{v} cents"],
                wrong={f"{v - coins[-1]}¢": "Left out a coin", f"{len(coins)}¢": "Counted the coins, not their value"}, figure={"kind": "coins", "coins": coins})
 
 
@@ -263,7 +272,8 @@ def money_add(r):
 def money_sub(r):
     who, thing = r.choice(KIDS), r.choice(["a pencil", "a sticker", "an eraser", "a balloon", "an apple"])
     a = r.choice([50, 75, 80, 90, 95]); b = r.randint(12, a - 8)
-    return ask(f"{who} has {a}¢ and buys {thing} for {b}¢. How much is left? Use the ¢ sign.", f"{a - b}¢", f"{a} – {b}", unit="¢", need_unit=True,
+    return ask(f"{who} has {a}¢ and buys {thing} for {b}¢. How much money is left?", f"{a - b}¢", f"{a} – {b}", unit="¢", need_unit=True,
+               accept=[f"${(a - b) / 100:.2f}", f"{a - b} cents"],
                wrong={f"{w}¢": why for w, why in sub_wrong(a, b).items()})
 
 
@@ -273,10 +283,33 @@ def _bars(r):
     return names, v, {"kind": "bars", "data": dict(zip(names, v)), "step": 1, "max": 10, "caption": cap}
 
 
+# What a bar counts, in words: the chart keeps its short labels, the question says
+# "cats" or "on Monday"
+PETS = {"Cat": "cats", "Dog": "dogs", "Fish": "fish", "Bird": "birds"}
+DAYS = {"Mon": "Monday", "Tue": "Tuesday", "Wed": "Wednesday", "Thu": "Thursday"}
+
+
+def _bars_ask(fig, kind, i, j=None, total=None):
+    cap = fig["caption"]
+    if cap == "pets":
+        a, b = PETS[i], PETS.get(j)
+        if kind == "together": return f"How many {a} and {b} are there altogether?"
+        if kind == "more": return f"How many more {a} are there than {b}?"
+        return f"There are {total} pets in all. How many pets are not {a}?"
+    if cap == "books read":
+        a, b = DAYS[i], DAYS.get(j)
+        if kind == "together": return f"How many books were read on {a} and {b} altogether?"
+        if kind == "more": return f"How many more books were read on {a} than on {b}?"
+        return f"{total} books were read in all. How many were not read on {a}?"
+    if kind == "together": return f"How many votes did {i} and {j} get altogether?"
+    if kind == "more": return f"How many more votes did {i} get than {j}?"
+    return f"There were {total} votes in all. How many votes were not for {i}?"
+
+
 @template("2.MD.D.10", "5ac573", "Put bars together")
 def bars_together(r):
     n, v, fig = _bars(r); i, j = r.sample(range(4), 2)
-    return ask(f"How many for {n[i]} and {n[j]} together?", v[i] + v[j], f"{v[i]} + {v[j]}",
+    return ask(_bars_ask(fig, "together", n[i], n[j]), v[i] + v[j], f"{v[i]} + {v[j]}",
                wrong={abs(v[i] - v[j]): "Found the difference", sum(v): "Added all the bars"}, figure=fig)
 
 
@@ -285,14 +318,14 @@ def bars_compare(r):
     n, v, fig = _bars(r); i, j = r.sample(range(4), 2)
     if v[i] < v[j]:
         i, j = j, i
-    return ask(f"How many more for {n[i]} than for {n[j]}?", v[i] - v[j], f"{v[i]} – {v[j]}",
+    return ask(_bars_ask(fig, "more", n[i], n[j]), v[i] - v[j], f"{v[i]} – {v[j]}",
                wrong={v[i] + v[j]: "Added the bars", v[i]: "Gave the taller bar"}, figure=fig)
 
 
 @template("2.MD.D.10", "51ebaa", "Take bars from a total")
 def bars_apart(r):
     n, v, fig = _bars(r); i = r.randrange(4); t = sum(v)
-    return ask(f"There are {t} in all. How many are not {n[i]}?", t - v[i], f"{t} – {v[i]}",
+    return ask(_bars_ask(fig, "not", n[i], total=t), t - v[i], f"{t} – {v[i]}",
                wrong={v[i]: "Gave the bar that should be left out", t: "Gave the total"}, figure=fig)
 
 
@@ -574,3 +607,45 @@ def array_sum(r):
     e = lambda x, n: " + ".join([str(x)] * n)
     return choose(r, "Which sum adds up the rows?", e(a, b), {f"{a} + {b}": "Added one row and one column", e(a, b + 1): "Added one row too many"}, f"{b} rows of {a}",
                   figure={"kind": "objects", "groups": [{"n": a * b, "shape": "circle", "arrange": "array", "cols": a}]})
+
+
+# ---- Kinds of question from Illustrative Mathematics and Eureka Math (written here)
+@template("2.OA.A.1", "c11298", "A tape diagram with a missing part")
+def tape_part(r):
+    who, other = r.sample(KIDS, 2); t = r.choice(THINGS)
+    a, b = r.randint(12, 45), r.randint(12, 45)
+    return ask(f"{who} and {other} have {a + b} {t} in all. {who} has {a}. How many {t} does {other} have?", b, f"{a + b} – {a}",
+               wrong={a + b + a: "Added the two numbers", a: "Gave the part that is shown"},
+               figure={"kind": "tape", "bars": [[{"label": str(a), "w": a}, {"label": "?", "w": b, "dashed": True}]], "total": str(a + b)})
+
+
+@template("2.OA.A.1", "ecfbb8", "A tape diagram that compares")
+def tape_compare(r):
+    who, other = r.sample([k for k in KIDS if len(k) <= 4], 2); t = r.choice(THINGS)
+    b, d = r.randint(10, 40), r.randint(5, 30); a = b + d
+    return ask(f"{who} has {a} {t}. {other} has {b}. How many more {t} does {who} have?", d, f"{a} – {b}",
+               wrong={a + b: "Added the two numbers", a: "Gave the bigger number", b: "Gave the smaller number"},
+               figure={"kind": "tape", "names": [who, other], "bars": [[{"label": str(a), "w": a}], [{"label": str(b), "w": b}, {"label": "?", "w": d, "dashed": True}]]})
+
+
+@template("2.NBT.B.5", "41093b", "Find the mistake in a subtraction")
+def mistake_sub(r):
+    who = r.choice(KIDS)
+    while True:
+        t1, t2, o1, o2 = r.randint(3, 9), r.randint(1, 8), r.randint(0, 8), r.randint(1, 9)
+        if t1 > t2 and o2 > o1:
+            break
+    a, b = 10 * t1 + o1, 10 * t2 + o2; bad = 10 * (t1 - t2) + (o2 - o1)
+    return ask(f"{who} says {a} – {b} = {bad}. What should the answer be?", a - b, f"{a} – {b} = {a - b}: the ones need a ten",
+               wrong={bad: "Agreed: took the smaller digit from the larger in the ones"})
+
+
+@template("2.NBT.B.7", "03fe17", "True or false: hundreds, tens and ones")
+def tf_place(r):
+    h, t, o = r.randint(1, 9), r.randint(1, 9), r.randint(1, 9)
+    while o == t:
+        o = r.randint(1, 9)
+    true = r.random() < .5
+    n = 100 * h + 10 * t + o if true else 100 * h + 10 * o + t
+    return true_false(f"{h}00 + {t}0 + {o} = {n}", true, f"{h} hundreds, {t} tens and {o} ones is {100 * h + 10 * t + o}",
+                      "Did not check which digit is the tens" if not true else "Did not see the parts make the number")

@@ -24,24 +24,49 @@ def _quads(r, must):
                figure={"kind": "flat", "items": [{"shape": s, "label": a} for s, a in at.items()]})
 
 
-@template("3.G.A.1", "1bc66a", "A rectangle is a quadrilateral")
-def quad_rectangle(r):
-    return _quads(r, "rectangle")
+@template("3.G.A.1", "1bc66a 99b171 c683d6 32da25", "Find the quadrilaterals")
+def quads(r):
+    return _quads(r, r.choice(QUADS))
 
 
-@template("3.G.A.1", "99b171", "A rhombus is a quadrilateral")
-def quad_rhombus(r):
-    return _quads(r, "rhombus")
+@template("3.G.A.1", "1bc66a c683d6", "A square is a rectangle too")
+def which_rectangles(r):
+    # The square is always there: leaving it out is the mistake this is about
+    more = r.sample(["rectangle", "rhombus", "trapezoid", "parallelogram"], 2)
+    shapes = ["square", *more, r.choice(OTHERS)]
+    r.shuffle(shapes)
+    at = dict(zip(shapes, "ABCD"))
+    good = sorted(at[x] for x in shapes if x in ("square", "rectangle"))
+    without_square = [x for x in good if x != at["square"]]
+    wrong = {"ABCD": "Chose every shape"}
+    wrong[", ".join(without_square) if without_square else "none"] = "Thought a square is not a rectangle"
+    return ask("Which are rectangles? Write all the letters.", ", ".join(good), "A rectangle has 4 right angles, and so does a square",
+               wrong=wrong, figure={"kind": "flat", "items": [{"shape": x, "label": a} for x, a in at.items()]})
 
 
-@template("3.G.A.1", "c683d6", "A square is a quadrilateral")
-def quad_square(r):
-    return _quads(r, "square")
+@template("3.G.A.1", "c683d6 99b171 32da25", "True or false: shapes and their groups")
+def tf_quads(r):
+    statement, true, why, believed = r.choice([
+        ("Every square is a rectangle.", True, "A square has 4 right angles", "Thought a square is not a rectangle"),
+        ("Every rectangle is a square.", False, "A rectangle's sides need not all be the same length", "Thought every rectangle has 4 equal sides"),
+        ("Every square is a rhombus.", True, "A square has 4 sides the same length", "Thought a rhombus must be slanted"),
+        ("Every rhombus is a square.", False, "A rhombus need not have right angles", "Thought 4 equal sides means a square"),
+        ("A trapezoid is a quadrilateral.", True, "It has 4 straight sides", "Did not count the sides"),
+        ("A triangle is a quadrilateral.", False, "It has 3 sides, not 4", "Did not count the sides"),
+    ])
+    return true_false(statement, true, why, believed)
 
 
-@template("3.G.A.1", "32da25", "Other quadrilaterals")
-def quad_other(r):
-    return _quads(r, r.choice(["trapezoid", "parallelogram"]))
+@template("3.G.A.1", "99b171 32da25", "A quadrilateral that is not a rectangle")
+def not_rectangle(r):
+    right = r.choice(["rhombus", "trapezoid", "parallelogram"])
+    shapes = [right, "square", "rectangle", r.choice(OTHERS)]
+    r.shuffle(shapes)
+    at = dict(zip(shapes, "ABCD"))
+    wrong = {at["square"]: "Thought a square is not a rectangle", at["rectangle"]: "Chose a rectangle",
+             at[shapes[[x in OTHERS for x in shapes].index(True)]]: "Chose a shape that is not a quadrilateral"}
+    return ask("Which shape is a quadrilateral but not a rectangle? Write its letter.", at[right], f"The {right} has 4 sides but not 4 right angles",
+               wrong=wrong, figure={"kind": "flat", "items": [{"shape": x, "label": a} for x, a in at.items()]})
 
 
 @template("3.G.A.1", "7f057a", "What two shapes share")
@@ -785,3 +810,18 @@ def mul_table(r):
 @template("3.OA.D.9", "d340a2", "Patterns in an addition table")
 def add_table(r):
     return _table(r, "+")
+
+
+# ---- Kinds of question from Illustrative Mathematics and Eureka Math (written here)
+@template("3.OA.B.5", "a28564 270da5", "True or false: ways to multiply")
+def tf_props(r):
+    a, b, c = r.randint(2, 9), r.randint(2, 9), r.randint(2, 9)
+    k = r.randrange(4)
+    if k == 0:
+        return true_false(f"{a} × {b} = {b} × {a}", True, "The order does not change the product", "Thought the order matters")
+    if k == 1:
+        return true_false(f"{a} × ({b} + {c}) = {a} × {b} + {a} × {c}", True, f"{a} lots of {b} and {a} lots of {c}", "Did not see the {a} multiplies both".format(a=a))
+    if k == 2:
+        return true_false(f"{a} × ({b} + {c}) = {a} × {b} + {c}", False, f"{a} × ({b} + {c}) is {a * (b + c)}; the other side is {a * b + c}",
+                          "Multiplied only the first number in the brackets")
+    return true_false(f"{a} × {b} = {a} + {b}", a * b == a + b, f"{a} × {b} is {a * b}; {a} + {b} is {a + b}", "Mixed up adding and multiplying")

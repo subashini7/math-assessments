@@ -1085,3 +1085,45 @@ def pattern_pairs(r):
         s += 1; y += 1
     return ask(f"x starts at 0 and adds {a} each time. y starts at {s} and adds {b} each time. The 1st pair is (0, {s}). What is the {n}{'rd' if n == 3 else 'th'} pair?", f"({x}, {y})", ", ".join(f"({a * k}, {s + b * k})" for k in range(n)),
                wrong={f"({a * n}, {s + b * n})": "Went one pair too far", f"({y}, {x})": "Wrote the pair the wrong way round", f"({x - a}, {y - b})": "Stopped one pair too soon"})
+
+
+# ---- Kinds of question from Illustrative Mathematics and Eureka Math (written here)
+@template("5.NBT.A.3.b", "25797f", "True or false: comparing decimals")
+def tf_decimals(r):
+    k = r.randrange(4)
+    if k == 0:
+        a = r.randint(2, 9); b = 10 * (a - 1) + r.randint(1, 9)
+        return true_false(f"0.{a} > 0.{b}", True, f"0.{a} is {a}0 hundredths, more than {b}", "Thought more digits means a bigger number")
+    if k == 1:
+        a = r.randint(2, 8); b = 10 * (a - 1) + r.randint(1, 9)
+        return true_false(f"0.{a} < 0.{b}", False, f"0.{a} is {a}0 hundredths, more than {b}", "Thought more digits means a bigger number")
+    if k == 2:
+        a = r.randint(1, 9)
+        return true_false(f"0.{a} = 0.{a}0", True, "A zero on the end does not change the value", "Thought the zero makes it bigger")
+    a = r.randint(1, 9)
+    return true_false(f"0.0{a} > 0.1", False, f"0.0{a} is {a} hundredths; 0.1 is 10 hundredths", "Compared the digits, not their places")
+
+
+@template("5.NBT.B.7", "425dce", "Find the mistake in a decimal sum")
+def mistake_dec_add(r):
+    who = r.choice(KIDS)
+    a = D(r.randint(11, 89)) / 10; b = D(r.randint(101, 899)) / 100
+    bad = (a * 10 + b * 100) / 100
+    return ask(f"{who} says {a} + {b} = {bad}. What should the answer be?", a + b, "Line up the decimal points",
+               wrong={bad: "Agreed: lined up the last digits, not the decimal points"})
+
+
+@template("5.NBT.B.7", "486045", "The best estimate of a decimal product")
+def estimate_dec_mul(r):
+    x, y = r.randint(2, 9), r.randint(2, 9)
+    a = D(x) + r.choice([D("-0.1"), D("-0.2"), D("0.1"), D("0.2")]); b = D(y) + r.choice([D("-0.1"), D("0.1"), D("0.2")])
+    best = x * y
+    return choose(r, f"Which is the best estimate of {a} × {b}?", str(best), {str(D(best) / 10): "Put the point in the wrong place",
+                  str(best * 10): "Put the point in the wrong place"}, f"About {x} × {y}")
+
+
+@template("5.OA.A.1", "9355ee", "Find the mistake in the order of operations")
+def mistake_ops(r):
+    who = r.choice(KIDS); a, b, c = r.randint(2, 9), r.randint(2, 9), r.randint(2, 9)
+    return ask(f"{who} says {a} + {b} × {c} = {(a + b) * c}. What should the answer be?", a + b * c, f"{b} × {c} first, then add {a}",
+               wrong={(a + b) * c: "Agreed: added before multiplying"})
