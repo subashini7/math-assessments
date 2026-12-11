@@ -153,7 +153,11 @@ def crop_photo(pixels, width, height, spec, payload, centre):
     try:
         got = core.crop(img, spec, centre)
     except core.CannotCrop as e:
-        return {"ok": False, "reason": str(e).split(" -> ")[0].capitalize() + ". Take the photo again: flat, in good light, the whole page in the frame."}
+        # The parent gets what to do; what the cropper saw goes in "detail", for whoever
+        # looks at a saved photo of it later
+        return {"ok": False, "reason": "The answer boxes could not be found in this photo. Lay the page flat in "
+                "even light, with the whole page in the frame, and take it again.",
+                "detail": str(e).split(" -> ")[0]}
     png = lambda im: base64.b64encode(cv2.imencode(".png", im)[1].tobytes()).decode()
     return {"ok": True, "answers": {k: png(v) for k, v in got["answers"].items()},
             "working": {k: png(v) for k, v in got["working"].items()}, "quality": got["quality"]}

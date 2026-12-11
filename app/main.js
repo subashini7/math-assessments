@@ -503,6 +503,7 @@ async function checkPhoto(payload, centre, frame) {
   $("send").hidden = true;
   $("crops").replaceChildren();
   say($("check-msg"), "");
+  $("check-failed").hidden = true;
   $("check-title").textContent = "Checking the photo…";
   $("check-status").textContent = "";
   try {
@@ -516,7 +517,10 @@ async function checkPhoto(payload, centre, frame) {
     const got = await python("crop_photo", { width: frame.width, height: frame.height, spec: sheet.spec, payload, centre },
       frame.data);
     $("check-status").textContent = "";
-    if (!got.ok) throw new Error(got.reason);
+    if (!got.ok) {
+      offerPhoto(frame, sheet.letter, got.detail);
+      throw new Error(got.reason);
+    }
     const crops = {};
     for (const [id, b64] of Object.entries(got.answers)) crops[`${id}.png`] = b64;
     for (const [id, b64] of Object.entries(got.working)) crops[`${id}_working.png`] = b64;
@@ -536,6 +540,25 @@ async function checkPhoto(payload, centre, frame) {
   } catch (err) {
     say($("check-msg"), err.message);
   }
+}
+
+// A photo the answers could not be cut from, kept on the phone: "Save this photo"
+// downloads it, so it can be sent in and looked at. Nothing is uploaded.
+function offerPhoto(frame, letter, detail) {
+  const c = document.createElement("canvas");
+  c.width = frame.width; c.height = frame.height;
+  c.getContext("2d").putImageData(frame, 0, 0);
+  c.toBlob((blob) => {
+    if (!blob) return;
+    const a = $("save-photo");
+    if (a.href.startsWith("blob:")) URL.revokeObjectURL(a.href);
+    a.href = URL.createObjectURL(blob);
+    const t = new Date(), two = (n) => String(n).padStart(2, "0");
+    a.download = `sheet-${letter}-not-cropped-${t.getFullYear()}${two(t.getMonth() + 1)}${two(t.getDate())}-` +
+      `${two(t.getHours())}${two(t.getMinutes())}${two(t.getSeconds())}.jpg`;
+    $("check-detail").textContent = detail ? `(What it found: ${detail}.)` : "";
+    $("check-failed").hidden = false;
+  }, "image/jpeg", 0.9);
 }
 
 $("send").addEventListener("click", async () => {
