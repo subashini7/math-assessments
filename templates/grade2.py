@@ -637,3 +637,121 @@ def tf_place(r):
     n = 100 * h + 10 * t + o if true else 100 * h + 10 * o + t
     return true_false(f"{h}00 + {t}0 + {o} = {n}", true, f"{h} hundreds, {t} tens and {o} ones is {100 * h + 10 * t + o}",
                       "Did not check which digit is the tens" if not true else "Did not see the parts make the number")
+
+
+# ---- More kinds of question for grade 2. Each is filed
+# under the Learning Commons part it tests, whatever grade that part belongs to.
+@template("1.MD.C.4", "41a594 90e477 6cda6e", "Read a line plot of lengths")
+def read_line_plot(r):
+    noun, label, unit, tall = r.choice([("child", "Height (inches)", "inches", " tall"), ("ribbon", "Length (inches)", "inches", " long"),
+                                        ("pencil", "Length (cm)", "cm", " long"), ("leaf", "Length (cm)", "cm", " long")])
+    lo = r.choice([40, 41, 42]) if noun == "child" else r.randint(2, 6)
+    hi = lo + r.randint(6, 9)
+    vals = []
+    for v in range(lo, hi + 1):
+        vals += [v] * r.choice([0, 0, 1, 1, 2, 3, 4])
+    if len(set(vals)) < 3:
+        vals += [lo + 1, lo + 1, hi - 1]
+    count = {v: vals.count(v) for v in set(vals)}
+    fig = {"kind": "dotplots", "data": {label: sorted(vals)}, "min": lo, "max": hi, "step": 1}
+    each = f"Each dot is one {noun}."
+    k = r.randrange(3)
+    a, b = sorted(count, key=lambda v: -count[v])[:2]
+    if k == 0:
+        v = r.choice([v for v in count if count[v] > 1] or list(count))
+        return ask(f"{each} How many are {v} {unit}{tall}?", count[v], f"Count the dots above {v}",
+                   wrong={count.get(v + 1, 0): "Counted the dots one place over"}, figure=fig)
+    if k == 1 and count[a] != count[b]:
+        return ask(f"{each} How many more are {a} {unit} than {b} {unit}?", count[a] - count[b], f"{count[a]} – {count[b]}",
+                   wrong={count[a]: f"Gave how many are {a} {unit}", count[a] + count[b]: "Added instead of finding the difference"}, figure=fig)
+    return ask(f"{each} How many were measured in all?", len(vals), "Count every dot", wrong={len(count): "Counted the lengths, not the dots"}, figure=fig)
+
+
+_UNITS = {"customary": ["inches", "feet", "yards", "miles"], "metric": ["centimeters", "meters", "kilometers"]}
+_THINGS = [("a pencil", "inches", "customary"), ("a dog", "feet", "customary"), ("a soccer field", "yards", "customary"),
+           ("the way from one town to another", "miles", "customary"), ("a crayon", "centimeters", "metric"),
+           ("a classroom", "meters", "metric"), ("the way from one city to another", "kilometers", "metric"), ("a book", "inches", "customary")]
+
+
+@template("2.MD.A.3", "5cfd8c", "Choose the best unit")
+def best_unit(r):
+    thing, right, system = r.choice(_THINGS)
+    others = [u for u in _UNITS[system] if u != right]
+    others = r.sample(others, min(2, len(others)))
+    return choose(r, f"Which unit is best for measuring the length of {thing}?", right,
+                  {o: "Chose a unit that is too small" if _UNITS[system].index(o) < _UNITS[system].index(right) else "Chose a unit that is too big" for o in others}, "")
+
+
+@template("4.MD.A.1", "c1f00f 07e8b8", "Which measurement is shorter")
+def shorter_measure(r):
+    system = r.choice(["customary", "metric"])
+    small, large = sorted(r.sample(range(len(_UNITS[system])), 2))
+    n = r.randint(1, 20)
+    a, b = f"{n} {_UNITS[system][small]}", f"{n} {_UNITS[system][large]}"
+    longer = r.random() < .5
+    right = b if longer else a
+    return choose(r, f"Which is {'longer' if longer else 'shorter'}?", right, {b if not longer else a: "Mixed up the sizes of the units"}, "")
+
+
+_SOLID_NAME = {"cube": "cube", "box": "rectangular prism", "cylinder": "cylinder", "cone": "cone", "sphere": "sphere", "pyramid": "square pyramid"}
+_SOLID_FACES = {"cylinder": "has two circular faces", "cone": "has one circular face", "sphere": "has no faces", "cube": "has 6 equal square faces",
+                "pyramid": "has 4 triangular faces and 1 square face"}
+
+
+@template("K.G.B.4", "7ea56e", "Faces of solid shapes")
+def solid_faces(r):
+    if r.random() < .3:
+        solid = r.choice(["cube", "box", "pyramid"])
+        n = {"cube": 6, "box": 6, "pyramid": 5}[solid]
+        return ask(f"How many faces does this {_SOLID_NAME[solid]} have?", n, "Count the hidden faces too", wrong={3: "Counted only the faces you can see", n - 1: "Missed a face"},
+                   figure={"kind": "solids", "items": [{"solid": solid}]})
+    want = r.choice(list(_SOLID_FACES))
+    items = [want] + r.sample([x for x in _SOLID_FACES if x != want], 3)
+    r.shuffle(items)
+    letter = "ABCD"[items.index(want)]
+    return ask(f"Which solid {_SOLID_FACES[want]}? Write its letter.", letter, f"The {_SOLID_NAME[want]}",
+               wrong={a: f"Chose the {_SOLID_NAME[x]}" for a, x in zip("ABCD", items) if x != want},
+               figure={"kind": "solids", "items": [{"solid": x, "label": a} for a, x in zip("ABCD", items)]})
+
+
+@template("K.G.A.2", "813238", "Name a solid shape")
+def solid_named(r):
+    items = r.sample(list(_SOLID_NAME), 4)
+    want = r.choice(items)
+    letter = "ABCD"[items.index(want)]
+    return ask(f"Which shape is the {_SOLID_NAME[want]}? Write its letter.", letter, "",
+               wrong={a: f"Chose the {_SOLID_NAME[x]}" for a, x in zip("ABCD", items) if x != want},
+               figure={"kind": "solids", "items": [{"solid": x, "label": a} for a, x in zip("ABCD", items)]})
+
+
+_PART_WORD = {2: "one half", 3: "one third", 4: "one fourth"}
+
+
+@template("3.NF.A.1", "188fe9", "Name the shaded part in words")
+def shaded_words(r):
+    b = r.choice([2, 3, 4])
+    word = _PART_WORD[b]
+    accept = [word, word.replace(" ", "-"), "a " + word.split()[1], f"1/{b}"] + (["one quarter", "a quarter"] if b == 4 else [])
+    return ask("The parts are equal. What part of the whole is shaded? Write it in words.", word, f"1 of {b} equal parts",
+               accept=accept, wrong={**({f"one {_PART_WORD[b - 1].split()[1]}": "Compared the shaded part with the white parts"} if b > 2 else {}), str(b): "Counted the parts"},
+               figure={"kind": "fractions", "shape": r.choice(["bar", "circle"]), "models": [{"parts": b, "shaded": 1}]})
+
+
+@template("2.G.A.3", "75be40", "Equal parts in a whole")
+def equal_parts(r):
+    b = r.choice([2, 3, 4])
+    name = {2: "halves", 3: "thirds", 4: "fourths"}[b]
+    return ask(f"The shape is cut into equal parts. How many {name} make the whole shape?", b, f"There are {b} equal parts",
+               wrong={1: "Counted only the shaded part", b - 1: "Counted only the white parts"},
+               figure={"kind": "fractions", "shape": r.choice(["bar", "circle"]), "models": [{"parts": b, "shaded": 1}]})
+
+
+@template("2.NBT.B.7", "03fe17 5dfb9a", "Check an addition with a subtraction")
+def check_addition(r):
+    a, b = r.randint(105, 499), r.randint(105, 399)
+    if r.random() < .5:
+        return ask(f"{a} + {b} = {a + b}. Check it: {a + b} – {b} = __", a, "Taking away what was added gives back the first number",
+                   wrong={a + 2 * b: "Added instead of taking away", b: "Gave the number taken away"})
+    return choose(r, f"Which one checks {a} + {b} = {a + b}?", nb(f"{a + b} – {b}"),
+                  {nb(f"{a + b} + {b}"): "Added again instead of taking away", nb(f"{a} – {b}"): "Took away from the wrong number"}, "")
+

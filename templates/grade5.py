@@ -1111,3 +1111,200 @@ def estimate_dec_mul(r):
     best = x * y
     return choose(r, f"Which is the best estimate of {a} × {b}?", str(best), {str(D(best) / 10): "Put the point in the wrong place",
                   str(best * 10): "Put the point in the wrong place"}, f"About {x} × {y}")
+
+
+# ---- Place value, fractions and decimals, measures, remainders and kites
+_PLACES = {6: "millions", 5: "hundred thousands", 4: "ten thousands", 3: "thousands", 2: "hundreds", 1: "tens",
+           0: "ones", -1: "tenths", -2: "hundredths", -3: "thousandths"}
+
+
+def _underlined(r, decimal):
+    """A number with one digit underlined: (text, digit, power of ten of its place)."""
+    top, low = r.choice([(3, -3), (2, -2), (1, -3)] if decimal else [(6, 0), (5, 0), (4, 0)])
+    digits = {p: r.randint(1 if p == top else 0, 9) for p in range(top, low - 1, -1)}
+    at = r.choice([p for p, d in digits.items() if d and p != top] or [top])
+    show = lambda p, d: f"<u>{d}</u>" if p == at else str(d)
+    whole = [p for p in digits if p >= 0]
+    text = ""
+    for p in whole:
+        text += show(p, digits[p]) + ("," if p % 3 == 0 and p > 0 else "")
+    if low < 0:
+        text += "." + "".join(show(p, digits[p]) for p in digits if p < 0)
+    return text, digits[at], at
+
+
+def _worth(d, p):
+    v = D(d).scaleb(p)
+    return big(int(v)) if p >= 0 else dec(v)
+
+
+def _digit_value(r, decimal):
+    text, d, p = _underlined(r, decimal)
+    return ask(f"What is the value of the underlined digit? {nb(text)}", _worth(d, p), f"{d} in the {_PLACES[p]} place",
+               accept=[dec(D(d).scaleb(p))], wrong={_worth(d, p + 1): "Took it one place to the left",
+                                                   **({_worth(d, p - 1): "Took it one place to the right"} if p > -3 else {}),
+                                                   str(d): "Gave the digit, not what it is worth"})
+
+
+@template("4.NBT.A.2", "66dbae", "Value of an underlined digit")
+def digit_value(r):
+    return _digit_value(r, False)
+
+
+@template("5.NBT.A.3.a", "8c0e0d 364bf4", "Value of an underlined digit in a decimal")
+def digit_value_dec(r):
+    return _digit_value(r, True)
+
+
+def _digit_place(r, decimal):
+    text, d, p = _underlined(r, decimal)
+    others = {_PLACES[q]: "One place off" for q in (p + 1, p - 1) if q in _PLACES}
+    if p < 0 and -p in _PLACES:
+        others[_PLACES[-p]] = f"Mixed up {_PLACES[p]} with {_PLACES[-p]}"
+    others = dict(list(others.items())[:3])
+    return choose(r, f"Which place is the underlined digit in? {nb(text)}", _PLACES[p], others, "")
+
+
+@template("4.NBT.A.2", "66dbae", "Name the place of a digit")
+def digit_place(r):
+    return _digit_place(r, False)
+
+
+@template("5.NBT.A.3.a", "8c0e0d 364bf4", "Name the place of a digit in a decimal")
+def digit_place_dec(r):
+    return _digit_place(r, True)
+
+
+@template("4.NBT.A.2", "8b7a45", "Largest or smallest number from digits")
+def from_digits(r):
+    ds = r.sample(range(1, 10), 4); who = r.choice(KIDS); most = r.random() < .5
+    right = "".join(map(str, sorted(ds, reverse=most)))
+    return ask(f"{who} picks four number cards: {', '.join(map(str, ds))}. What is the {'largest' if most else 'smallest'} "
+               f"four-digit number {HE[who]} can make with them?", big(int(right)), "Put the digits in order, " + ("greatest" if most else "least") + " first",
+               accept=[right], wrong={big(int(right[::-1])): "Made the " + ("smallest" if most else "largest") + " number instead",
+                                      big(int("".join(map(str, ds)))): "Kept the digits in the order rolled"})
+
+
+@template("4.NF.C.6", "269378 86f60c", "Fraction to decimal")
+def frac_to_dec(r):
+    d = r.choice([2, 4, 5, 20, 25, 50])
+    n = r.choice([k for k in range(1, d) if gcd(k, d) == 1])
+    w = r.choice([0, 0, r.randint(1, 9)])
+    v = w + F(n, d)
+    shown = mixed(v)
+    return ask(f"Write {shown} as a decimal.", dec(D(v.numerator) / D(v.denominator)), f"Make the denominator 10, 100 or 1,000 first",
+               wrong={f"{w}.{n}": "Wrote the numerator after the point", f"{w}.{n}{d}": "Wrote the numerator and denominator as digits"})
+
+
+@template("4.NF.C.6", "269378", "Decimal to a fraction in simplest form")
+def dec_to_frac(r):
+    while True:
+        h = r.randint(2, 98)
+        g = gcd(h, 100)
+        if 1 < g < h:
+            break
+    w = r.choice([0, r.randint(1, 9)])
+    num, den = h // g, 100 // g
+    shown = dec(w + D(h) / 100)
+    gap = f"{w} __/{den}" if w else f"__/{den}"
+    return ask(f"Write {shown} as a fraction in simplest form. {nb(shown + ' = ' + gap)}", num, f"{h}/100 = {num}/{den}",
+               wrong={str(h): "Wrote the hundredths without simplifying"})
+
+
+@template("4.NF.A.1", "c3b684", "Write a fraction in simplest form")
+def simplest(r):
+    b = r.randint(3, 12); a = r.choice([k for k in range(1, b) if gcd(k, b) == 1]); k = r.randint(2, 6)
+    w = r.choice([0, 0, r.randint(1, 6)])
+    left = f"{w} {a * k}/{b * k}" if w else f"{a * k}/{b * k}"
+    gap = f"{w} __/{b}" if w else f"__/{b}"
+    return ask(f"Write it in simplest form. {nb(left + ' = ' + gap)}", a, f"Divide the top and bottom by {k}",
+               wrong={str(a * k): "Kept the numerator the same"})
+
+
+@template("4.NF.B.3.b", "144856", "Fraction greater than 1 to a mixed number")
+def to_mixed(r):
+    d = r.randint(3, 9); q = r.randint(2, 9); rem = r.choice([k for k in range(1, d) if gcd(k, d) == 1]); n = q * d + rem
+    others = {f"{q} {rem}/{n}": "Put the remainder over the numerator", f"{q + 1} {rem}/{d}": "Counted one whole too many",
+              **({f"{rem} {q}/{d}": "Swapped the whole number and the remainder"} if q < d else {})}
+    others = {o: w for o, w in others.items() if o != mixed(F(n, d))}
+    return choose(r, f"Which mixed number is {n}/{d}?", mixed(F(n, d)), others, f"{n} ÷ {d} = {q} R {rem}")
+
+
+@template("4.NF.B.3.b", "8dc1a9", "Mixed number to a fraction greater than 1")
+def to_improper(r):
+    d = r.randint(3, 16); w = r.randint(2, 8); n = r.choice([k for k in range(1, d) if gcd(k, d) == 1])
+    return ask(f"Write it as a fraction greater than 1. {nb(f'{w} {n}/{d} = __/{d}')}", w * d + n, f"{w} × {d} + {n}",
+               wrong={w * (d + n): "Added before multiplying", w + n: "Added the whole number to the numerator", w * n + d: "Multiplied by the numerator"})
+
+
+def _two_fracs(r):
+    while True:
+        a, b = r.sample([3, 4, 5, 6, 8, 9, 10, 12], 2)
+        if lcm(a, b) < a * b and lcm(a, b) not in (a, b):
+            break
+    x = r.choice([k for k in range(1, a) if gcd(k, a) == 1]); y = r.choice([k for k in range(1, b) if gcd(k, b) == 1])
+    return a, b, x, y, lcm(a, b)
+
+
+@template("6.NS.B.4", "926bf4", "Least common denominator")
+def common_denom(r):
+    a, b, x, y, m = _two_fracs(r)
+    return ask(f"What is the least common denominator of {x}/{a} and {y}/{b}?", m, f"The least common multiple of {a} and {b}",
+               wrong={a * b: "Multiplied the denominators: common, but not the least", gcd(a, b): "Gave the greatest common factor"})
+
+
+@template("4.NF.A.1", "c3b684", "Rename with a common denominator")
+def rename_common(r):
+    a, b, x, y, m = _two_fracs(r)
+    return ask(f"Rename {x}/{a} and {y}/{b} with their least common denominator. {nb(f'{x}/{a} = __/{m}')}", x * m // a, f"{m} ÷ {a} = {m // a}, so multiply the top by {m // a}",
+               wrong={x: "Kept the numerator the same", x * a: "Multiplied the top by the old denominator"})
+
+
+def _two_units(r, back):
+    big_u, small_u, k = r.choice([("lb", "oz", 16), ("ft", "in.", 12), ("yd", "ft", 3), ("gal", "qt", 4), ("qt", "pt", 2), ("m", "cm", 100), ("kg", "g", 1000)])
+    a = r.randint(2, 12); b = r.randint(1, k - 1)
+    if not back:
+        return ask(f"Complete it. {nb(f'{a} {big_u} {b} {small_u} = __ {small_u}')}", a * k + b, f"{a} × {k} + {b}",
+                   wrong={a + b: "Added without changing the units", a * k: "Left out the extra", a * 10 + b: f"Used 10 instead of {k}"})
+    n = a * k + b
+    word = {"lb": "pounds", "oz": "ounces", "ft": "feet", "in.": "inches", "yd": "yards", "gal": "gallons", "qt": "quarts",
+            "pt": "pints", "m": "meters", "cm": "centimeters", "kg": "kilograms", "g": "grams"}
+    return ask(f"{n} {word[small_u]} is {a} {word[big_u]} and how many {word[small_u]}?", b, f"{n} ÷ {k} = {a} R {b}",
+               wrong={n - a: "Took away the whole number", **({n - a * 10: f"Used 10 instead of {k}"} if n > a * 10 else {})})
+
+
+@template("4.OA.A.3", "e1589f", "What the remainder means")
+def remainder_story(r):
+    while True:
+        k = r.randint(12, 48); n = r.randint(300, 1500); q, rem = divmod(n, k)
+        if rem:
+            break
+    if r.random() < .5:
+        return ask(f"A museum has {big(n)} paintings to split equally into {k} rooms. How many more paintings does it need so every room has the same number?",
+                   k - rem, f"{big(n)} ÷ {k} = {q} R {rem}; {k} – {rem} = {k - rem}", wrong={rem: "Gave the remainder, not how many more", q: "Gave the number in each room"})
+    return ask(f"{big(n)} children are put into {k} equal groups. The children left over join one of the groups. How many children are in that group?",
+               q + rem, f"{big(n)} ÷ {k} = {q} R {rem}; {q} + {rem}", wrong={q: "Gave the size of an equal group", rem: "Gave the children left over"})
+
+
+@template("5.G.B.4", "175a45", "Find the kite")
+def find_kite(r):
+    shapes = ["kite", "trapezoid", "parallelogram", "rectangle"]
+    r.shuffle(shapes)
+    fig = {"kind": "flat", "items": [{"shape": s, "label": a} for a, s in zip("ABCD", shapes)]}
+    if r.random() < .5:
+        right = "ABCD"[shapes.index("kite")]
+        return ask("Which shape is a kite? Write its letter.", right, "Two pairs of equal sides that touch",
+                   wrong={"ABCD"[shapes.index("parallelogram")]: "Took a parallelogram for a kite"}, figure=fig)
+    good = ", ".join(a for a, s in zip("ABCD", shapes) if s in ("kite", "trapezoid"))
+    return ask("Which of these are not parallelograms? Write all the letters.", good, "A kite and a trapezoid do not have two pairs of parallel sides",
+               wrong={"ABCD"[shapes.index("kite")]: "Left out the trapezoid", "ABCD"[shapes.index("trapezoid")]: "Left out the kite"}, figure=fig)
+
+
+@template("4.MD.A.1", "da70f5", "Measures in two units, in the smaller unit")
+def two_units(r):
+    return _two_units(r, False)
+
+
+@template("5.MD.A.1", "0c81b7", "A measure in the larger unit and what is left")
+def two_units_back(r):
+    return _two_units(r, True)

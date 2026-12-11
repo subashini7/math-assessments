@@ -578,3 +578,28 @@ def missing_sub(r):
     if r.random() < .5:
         return ask(f"Write the missing number. {nb(f'{a} – __ = {c}')}", b, f"{a} – {b} = {c}", wrong={a + c: "Added the two numbers shown"})
     return ask(f"Write the missing number. {nb(f'__ – {b} = {c}')}", a, f"{a} – {b} = {c}", wrong={abs(c - b): "Subtracted the two numbers shown"})
+
+
+# ---- Doubles and fact families
+@template("1.OA.C.6", "690add", "Doubles and near doubles")
+def near_double(r):
+    n = r.randint(2, 9)
+    if r.random() < .5:
+        return ask(f"{n} + {n} = {2 * n}. So {n} + {n + 1} = __", 2 * n + 1, f"The double, and 1 more",
+                   wrong={2 * n: "Gave the double", 2 * n + 2: "Added 2 more, not 1"})
+    s = r.choice(["circle", "star", "square"])
+    fig = {"kind": "objects", "groups": [{"n": n, "shape": s, "arrange": "line"}, {"n": n + 1, "shape": s, "arrange": "line"}]}
+    return ask(f"Use a double to help. {n} + {n + 1} = __", 2 * n + 1, f"{n} + {n} = {2 * n}, and 1 more",
+               wrong={2 * n: "Gave the double", 2 * n + 2: "Added 2 more, not 1"}, figure=fig)
+
+
+@template("1.OA.B.4", "fb04b2 304a8b", "Fact families")
+def fact_family(r):
+    a, b = r.randint(1, 9), r.randint(1, 9)
+    while a == b:
+        b = r.randint(1, 9)
+    s, t = r.sample(["circle", "square", "star", "triangle"], 2)
+    fig = {"kind": "objects", "groups": [{"n": a, "shape": s, "arrange": "line"}, {"n": b, "shape": t, "arrange": "line"}]}
+    take, left = (b, a) if r.random() < .5 else (a, b)
+    return ask(f"{a} + {b} = {a + b}. So {a + b} – {take} = __", left, f"{a}, {b} and {a + b} are a fact family",
+               wrong={take: "Gave the number taken away", a + b: "Gave the whole", a + b + take: "Added"}, figure=fig)

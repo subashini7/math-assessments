@@ -21,7 +21,7 @@ def near(n, top=None):
 # ---- Counting
 @template("K.CC.A.2", "85bcac", "Count on to 100")
 def count_on(r):
-    a = r.choice([r.randint(21, 95), 10 * r.randint(2, 9) + r.randint(6, 8)]); a = min(a, 96); k = r.choice([3, 3, 1]); L = [str(a + i) for i in range(5 if k == 3 else 4)]; L[k] = "__"
+    a = r.choice([r.randint(21, 95), 10 * r.randint(2, 9) + r.randint(6, 8)]); a = min(a, 96); k = r.choice([1, 2, 3]); L = [str(a + i) for i in range(4)]; L[k] = "__"
     return ask(f"Write the missing number. {nb(', '.join(L[:4]))}", a + k, f"Count on from {a}", wrong={a + k + 1: "Skipped a number", a + k - 1: "Said a number twice", **({(a + k) - 10: "Went back to the same ten"} if (a + k) % 10 == 0 else {})})
 
 

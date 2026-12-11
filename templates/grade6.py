@@ -1158,3 +1158,255 @@ def dnl_percent(r):
     return ask(f"What is {p}% of {t}?", v, f"{p}% is {k} of the {n} equal steps to {t}",
                wrong={p: "Gave the percent", v + t // n: "Counted one step too many"},
                figure={"kind": "dnl", "top": tops, "bottom": bottoms})
+
+
+# ---- Properties, variables, prime factors, division and data
+# Properties of multiplication, named and used (Learning Commons puts these in 3.OA.B.5)
+_PROPS = {"commutative": "a28564", "associative": "3d90c5", "distributive": "270da5"}
+
+
+@template("3.OA.B.5", "a28564 3d90c5 270da5", "Name the property")
+def name_property(r):
+    a, b, c = r.sample(range(2, 10), 3)
+    stmt, right = r.choice([
+        (f"{a} × {b} = {b} × {a}", "commutative"), (f"({a} × {b}) × {c} = {a} × ({b} × {c})", "associative"),
+        (f"{a} × ({b} + {c}) = {a} × {b} + {a} × {c}", "distributive"),
+    ])
+    others = [x for x in _PROPS if x != right]
+    return choose(r, f"Which property does {nb(stmt)} show?", right, {o: "Mixed up the names of the properties" for o in others}, "")
+
+
+@template("3.OA.B.5", "a28564 3d90c5 270da5", "Use a property to find n")
+def property_n(r):
+    a, b, c = r.sample(range(2, 10), 3)
+    stmt, n = r.choice([
+        (f"{a} × ({b} + {c}) = ({a} × {b}) + ({a} × n)", c), (f"({a} × {b}) + (n × {c}) = {a} × ({b} + {c})", a),
+        (f"({a} × {b}) × {c} = {a} × (n × {c})", b), (f"{a} × {b} = n × {a}", b),
+    ])
+    return ask(f"What is n? {nb(stmt)}", n, "Both sides are the same numbers, put together another way",
+               wrong={a * (b + c): "Worked out the whole expression"} if a * (b + c) != n else {})
+
+
+# Stories where one amount changes with another, as a table: (what changes, its unit,
+# what it changes, its unit, the story, starting amounts, changes per step, +1 growing,
+# -1 shrinking, 0 a price per unit)
+_GROWTH = [("Time", "hours", "Height", "in.", "A candle is {s} inches tall. It burns {d} inches shorter every hour.", [9, 10, 12, 14], ["0.5", "1", "1.25", "1.5"], -1),
+           ("Time", "months", "Height", "ft", "A tree is {s} feet tall when it is planted. It grows {d} feet every month.", [3, 4, 5, 6], ["0.5", "1", "1.5", "2"], 1),
+           ("Time", "min", "Temperature", "°", "An oven is at {s}°. It warms up by {d}° every minute.", [70, 72, 75], ["5", "7", "8", "10"], 1),
+           ("Weight", "lb", "Cost", "$", "Potatoes cost ${d} a pound.", [0], ["1.25", "1.50", "1.85", "2.20"], 0)]
+
+
+def _growth(r):
+    x, xu, y, yu, text, starts, steps, sign = r.choice(_GROWTH)
+    s0, d = D(r.choice(starts)), D(r.choice(steps))
+    f = lambda k: s0 + sign * d * k if sign else d * k
+    return x, xu, y, yu, text.format(s=s0, d=d), f
+
+
+@template("6.EE.C.9", "3435b2", "Which variable depends on the other")
+def dependent(r):
+    x, xu, y, yu, story, _ = _growth(r)
+    kind = r.choice(["dependent", "independent"])
+    right, other = (f"{y.lower()}", f"{x.lower()}") if kind == "dependent" else (f"{x.lower()}", f"{y.lower()}")
+    return choose(r, f"{story} Which is the {kind} variable?", right, {other: "Mixed up which one depends on the other"},
+                  f"The {y.lower()} depends on the {x.lower()}")
+
+
+@template("6.EE.C.9", "cc56ee", "Finish a table for a story")
+def growth_table(r):
+    x, xu, y, yu, story, f = _growth(r)
+    k = r.choice([3, 4])
+    money = yu == "$"
+    show = (lambda v: f"{v:.2f}") if money else dec
+    rows = [[f"{x} ({xu})", "1", "2", str(k)], [f"{y} ({yu})", show(f(1)), show(f(2)), "?"]]
+    return ask(f"{story} What number goes where the ? is?", show(f(k)), f"Keep the same change for each step",
+               accept=[dec(f(k)), f"${f(k):.2f}"] if money else [],
+               wrong={show(f(k - 1)): "Stopped one step short"} if k == 4 else {show(f(2)): "Gave the last value in the table"},
+               figure={"kind": "table", "rows": rows})
+
+
+def _primes(n):
+    out, p = [], 2
+    while n > 1:
+        while n % p == 0:
+            out.append(p); n //= p
+        p += 1
+    return out
+
+
+@template("5.OA.A.2.1", "a82e53", "Prime factorization")
+def prime_factors(r):
+    while True:
+        n = r.randint(12, 50); ps = _primes(n)
+        if len(ps) >= 3 and len(set(ps)) >= 2:
+            break
+    right = " × ".join(map(str, ps))
+    if r.random() < .5:
+        return ask(f"Write the missing number. All the factors are prime. {nb(f'{n} = ' + ' × '.join(map(str, ps[:-1])) + ' × __')}", ps[-1], right,
+                   wrong={n // ps[0]: "Divided by only one factor"})
+    a = ps[0] * ps[1]; bad1 = " × ".join(map(str, sorted([a] + ps[2:])))
+    bad2 = f"{ps[0]} × {n // ps[0]}"
+    others = {b: "Stopped before every factor was prime" for b in dict.fromkeys([bad1, bad2]) if b != right}
+    return choose(r, f"Which is the prime factorization of {n}?", right, others, "Break it down until every factor is prime")
+
+
+def _data(r, k, lo, hi, repeat=True):
+    xs = [r.randint(lo, hi) for _ in range(k)]
+    if repeat:
+        xs[r.randrange(k)] = xs[0] = r.randint(lo, hi)
+    return xs
+
+
+@template("6.SP.B.5.c", "2ad874", "The mode")
+def mode(r):
+    while True:
+        xs = r.sample(range(10, 99), r.randint(7, 9)) if r.random() < .25 else _data(r, r.randint(7, 9), 10, 60)
+        counts = {v: xs.count(v) for v in xs}; top = max(counts.values())
+        modes = [v for v, c in counts.items() if c == top]
+        if top == 1 or len(modes) == 1:
+            break
+    right = "no mode" if top == 1 else str(modes[0])
+    s = sorted(xs); med = s[len(s) // 2] if len(s) % 2 else None
+    return ask(f"What is the mode of {', '.join(map(str, xs))}? If there is no mode, write no mode.", right,
+               "The value that comes most often" if top > 1 else "No value comes more than once", accept=["none"] if top == 1 else [],
+               wrong={str(med): "Gave the median"} if med is not None and str(med) != right else {})
+
+
+@template("6.SP.B.5.c", "3280ab 2ad874", "Read a box plot")
+def read_boxplot(r):
+    # Every value on a labelled tick, so it can be read off the plot
+    lo = r.choice([30, 40, 50]); q1 = lo + 10 * r.randint(1, 2); md = q1 + 10 * r.randint(1, 2); q3 = md + 10 * r.randint(1, 2); hi = q3 + 10 * r.randint(1, 2)
+    fig = {"kind": "boxplots", "data": {"": [lo, q1, md, q3, hi]}, "min": lo - 10, "max": hi + 10, "step": 10}
+    k = r.randrange(3)
+    if k == 0:
+        return ask("The box plot shows quiz scores. Half of the scores are higher than what number?", md, "The median: the line in the box",
+                   wrong={q3: "Gave the upper quartile", q1: "Gave the lower quartile"}, figure=fig)
+    if k == 1:
+        return ask("The box plot shows quiz scores. What is the range?", hi - lo, f"{hi} – {lo}",
+                   wrong={q3 - q1: "Gave the interquartile range", hi: "Gave the greatest score"}, figure=fig)
+    return ask("The box plot shows quiz scores. What is the interquartile range?", q3 - q1, f"{q3} – {q1}: the length of the box",
+               wrong={hi - lo: "Gave the range", md: "Gave the median"}, figure=fig)
+
+
+@template("6.SP.B.5.c", "2ad874 3280ab", "Read a stem-and-leaf plot")
+def stem_leaf(r):
+    first = r.randint(1, 6); stems = list(range(first, first + r.randint(3, 4)))     # every stem in between is listed
+    xs = sorted(10 * s + r.randint(0, 9) for s in stems for _ in range(r.randint(1, 3)))
+    if len(xs) % 2 == 0:
+        xs = xs[:-1]
+    rows = [["Stem", "Leaf"]] + [[str(s), " ".join(str(v % 10) for v in xs if v // 10 == s)] for s in stems]
+    if r.random() < .5:
+        return ask("The stem-and-leaf plot shows a set of data. A stem of 3 and a leaf of 5 is 35. What is the median?", xs[len(xs) // 2],
+                   "The middle value", wrong={xs[len(xs) // 2 - 1]: "Counted to one before the middle"}, figure={"kind": "table", "rows": rows})
+    return ask("The stem-and-leaf plot shows a set of data. A stem of 3 and a leaf of 5 is 35. What is the range?", xs[-1] - xs[0],
+               f"{xs[-1]} – {xs[0]}", wrong={xs[-1]: "Gave the greatest value", stems[-1] - stems[0]: "Took away the stems only"}, figure={"kind": "table", "rows": rows})
+
+
+@template("3.OA.B.6", "6c50e1", "Use a multiplication to divide")
+def inverse_check(r):
+    # Multiplying and dividing undo each other
+    a, b = r.randint(12, 39), r.randint(11, 99)
+    return ask(f"{a} × {b} = {big(a * b)}. So {big(a * b)} ÷ {a} = __", b, "Division undoes multiplication",
+               wrong={a: "Gave the number divided by", a * b: "Gave the product"})
+
+
+@template("5.NBT.B.6", "e8d8c4 05283a", "Undo a division with a remainder")
+def undo_division(r):
+    a, b = r.randint(12, 39), r.randint(11, 99)
+    m = r.randint(1, a - 1); n = a * b + m; who = r.choice(KIDS)
+    return ask(f"{who} divides a number by {a} and gets {b} R {m}. What number did {HE[who]} divide?", big(n), f"Undo it: {a} × {b} + {m}",
+               accept=[str(n)], wrong={big(a * b): "Left out the remainder"})
+
+
+@template("4.OA.A.3", "44a214", "Estimate by rounding first")
+def estimate_story(r):
+    if r.random() < .5:
+        k, q = r.randint(3, 9), 10 * r.randint(2, 9)
+        n = k * q + r.choice([-4, -3, -2, -1, 1, 2, 3, 4])
+        while round(n, -1) != k * q:
+            n = k * q + r.choice([-3, -2, -1, 1, 2, 3])
+        return ask(f"There are {n} students going on a trip in {k} buses. Round {n} to the nearest ten. About how many students ride in each bus?", q,
+                   f"{k * q} ÷ {k}", wrong={k * q: "Gave the rounded number, not how many in each bus", round(n / k): "Did not round first"} if round(n / k) != q else {k * q: "Gave the rounded number, not how many in each bus"})
+    a, b = r.randint(21, 89), r.randint(21, 89)
+    while a % 10 in (0, 5) or b % 10 in (0, 5):
+        a, b = r.randint(21, 89), r.randint(21, 89)
+    est = round(a, -1) * round(b, -1)
+    return ask(f"A school has {a} classrooms with {b} desks in each. Round both numbers to the nearest ten. About how many desks are there?", big(est),
+               f"{round(a, -1)} × {round(b, -1)}", accept=[str(est)], wrong={big(a * b): "Worked it out exactly instead of estimating", round(a, -1) + round(b, -1): "Added instead of multiplying"})
+
+
+# ---- Which plot shows the data set? (6.SP.B.4, one template per kind of plot)
+def _two_plots(r, right, wrong, why, kind, extra):
+    """Two plots, A and B: one shows `right`, the other `wrong`. The answer is the letter."""
+    if r.random() < .5:
+        data, letter, other = {"A": right, "B": wrong}, "A", "B"
+    else:
+        data, letter, other = {"A": wrong, "B": right}, "B", "A"
+    return data, letter, {other: why}
+
+
+def _small_set(r, n, lo, span, repeats=True):
+    while True:
+        xs = sorted(r.randint(lo, lo + span) for _ in range(n))
+        if (len(set(xs)) < n) == repeats and len(set(xs)) >= 3:
+            return xs
+
+
+def _show(xs):
+    return nb(", ".join(map(str, xs)))
+
+
+@template("6.SP.B.4", "b274f3", "Which dot plot shows the data set")
+def which_dotplot(r):
+    lo = r.randint(1, 6); xs = _small_set(r, 6, lo, 6)
+    dup = next(v for v in xs if xs.count(v) > 1)
+    if r.random() < .5:
+        other = sorted(xs[:xs.index(dup)] + xs[xs.index(dup) + 1:] + [next(v for v in range(lo + 7, lo - 1, -1) if v not in xs)])
+        why = "Did not count the dots in each stack"
+    else:
+        other = sorted(v + 1 if v == xs[0] else v for v in xs)
+        why = "Read a dot one place off"
+    data, letter, wrong = _two_plots(r, xs, other, why, "", None)
+    return ask(f"Which dot plot shows the data set {_show(xs)}? Write A or B.", letter, "Count the dots above each number",
+               wrong=wrong, figure={"kind": "dotplots", "data": data, "min": lo, "max": lo + 7, "step": 1})
+
+
+@template("6.SP.B.4", "1525b9", "Which number line shows the data set")
+def which_numberline(r):
+    lo = r.randint(0, 10); xs = _small_set(r, 5, lo, 8, repeats=False)
+    k = r.randrange(5)
+    other = sorted(xs[:k] + xs[k + 1:] + [next(v for v in range(lo + 9, lo - 1, -1) if v not in xs)])
+    data, letter, wrong = _two_plots(r, xs, other, "Misread a point", "", None)
+    return ask(f"Which number line shows the data set {_show(xs)}? Write A or B.", letter, "Check every point",
+               wrong=wrong, figure={"kind": "dotplots", "data": data, "min": lo, "max": lo + 9, "step": 1})
+
+
+@template("6.SP.B.4", "8bf02e", "Which box plot shows the data set")
+def which_boxplot(r):
+    while True:
+        xs = sorted(r.sample(range(1, 26), 7))
+        if xs[6] - xs[0] >= 12 and xs[4] - xs[2] >= 2:
+            break
+    five = [xs[0], xs[1], xs[3], xs[5], xs[6]]
+    if r.random() < .5:
+        bad = [xs[0], xs[1], xs[2], xs[5], xs[6]]; why = "Did not check the median"
+    else:
+        bad = [xs[0], xs[2], xs[3], xs[4], xs[6]]; why = "Did not check the quartiles"
+    data, letter, wrong = _two_plots(r, five, bad, why, "", None)
+    return ask(f"Which box plot shows the data set {_show(xs)}? Write A or B.", letter, f"Least {xs[0]}, quartiles {xs[1]} and {xs[5]}, median {xs[3]}, greatest {xs[6]}",
+               wrong=wrong, figure={"kind": "boxplots", "data": data, "min": 0, "max": 30, "step": 5})
+
+
+@template("6.SP.B.4", "a5b32d", "Which data set is in the histogram")
+def which_histogram(r):
+    while True:
+        counts = [r.randint(0, 3) for _ in range(3)]
+        if sum(counts) in (4, 5) and max(counts) >= 2:
+            break
+    xs = sorted(r.randint(10 * k, 10 * k + 9) for k, n in enumerate(counts) for _ in range(n))
+    k = next(k for k, n in enumerate(counts) if n)
+    j = (k + 1) % 3
+    first = next(v for v in xs if 10 * k <= v < 10 * k + 10)
+    moved = sorted([v for v in xs if v != first] + [10 * j + r.randint(0, 9)])
+    fig = {"kind": "histogram", "edges": [0, 10, 20, 30], "counts": counts, "step": 1, "caption": "values"}
+    return choose(r, "Which data set is shown in the histogram?", _show(xs), {_show(moved): "Put a value in the wrong bar"}, "", figure=fig)
