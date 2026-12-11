@@ -628,18 +628,6 @@ def tape_compare(r):
                figure={"kind": "tape", "names": [who, other], "bars": [[{"label": str(a), "w": a}], [{"label": str(b), "w": b}, {"label": "?", "w": d, "dashed": True}]]})
 
 
-@template("2.NBT.B.5", "41093b", "Find the mistake in a subtraction")
-def mistake_sub(r):
-    who = r.choice(KIDS)
-    while True:
-        t1, t2, o1, o2 = r.randint(3, 9), r.randint(1, 8), r.randint(0, 8), r.randint(1, 9)
-        if t1 > t2 and o2 > o1:
-            break
-    a, b = 10 * t1 + o1, 10 * t2 + o2; bad = 10 * (t1 - t2) + (o2 - o1)
-    return ask(f"{who} says {a} – {b} = {bad}. What should the answer be?", a - b, f"{a} – {b} = {a - b}: the ones need a ten",
-               wrong={bad: "Agreed: took the smaller digit from the larger in the ones"})
-
-
 @template("2.NBT.B.7", "03fe17", "True or false: hundreds, tens and ones")
 def tf_place(r):
     h, t, o = r.randint(1, 9), r.randint(1, 9), r.randint(1, 9)

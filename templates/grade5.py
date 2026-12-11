@@ -1104,15 +1104,6 @@ def tf_decimals(r):
     return true_false(f"0.0{a} > 0.1", False, f"0.0{a} is {a} hundredths; 0.1 is 10 hundredths", "Compared the digits, not their places")
 
 
-@template("5.NBT.B.7", "425dce", "Find the mistake in a decimal sum")
-def mistake_dec_add(r):
-    who = r.choice(KIDS)
-    a = D(r.randint(11, 89)) / 10; b = D(r.randint(101, 899)) / 100
-    bad = (a * 10 + b * 100) / 100
-    return ask(f"{who} says {a} + {b} = {bad}. What should the answer be?", a + b, "Line up the decimal points",
-               wrong={bad: "Agreed: lined up the last digits, not the decimal points"})
-
-
 @template("5.NBT.B.7", "486045", "The best estimate of a decimal product")
 def estimate_dec_mul(r):
     x, y = r.randint(2, 9), r.randint(2, 9)
@@ -1120,10 +1111,3 @@ def estimate_dec_mul(r):
     best = x * y
     return choose(r, f"Which is the best estimate of {a} × {b}?", str(best), {str(D(best) / 10): "Put the point in the wrong place",
                   str(best * 10): "Put the point in the wrong place"}, f"About {x} × {y}")
-
-
-@template("5.OA.A.1", "9355ee", "Find the mistake in the order of operations")
-def mistake_ops(r):
-    who = r.choice(KIDS); a, b, c = r.randint(2, 9), r.randint(2, 9), r.randint(2, 9)
-    return ask(f"{who} says {a} + {b} × {c} = {(a + b) * c}. What should the answer be?", a + b * c, f"{b} × {c} first, then add {a}",
-               wrong={(a + b) * c: "Agreed: added before multiplying"})

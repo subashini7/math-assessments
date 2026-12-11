@@ -232,7 +232,7 @@ def _draw_tape(c, fig, fx, fy, fw, fh):
 def _draw_area(c, fig, fx, fy, fw, fh):
     """An area model of a product: `cols` and `rows` are the parts of the two
     factors (written along the top and left), `cells` the part products, row by row,
-    "?" for the one to find."""
+    "" for the one to find (left empty, and white)."""
     cols, rows, cells = fig["cols"], fig["rows"], fig["cells"]
     assert len(cells) == len(rows) and all(len(r) == len(cols) for r in cells), fig
     left, top = 16, 11
@@ -252,7 +252,7 @@ def _draw_area(c, fig, fx, fy, fw, fh):
         x = x0
         for j, w in enumerate(ws):
             v = cells[i][j]
-            c.setFillColor(colors.white if v == "?" else PALE); c.rect(x, y - h, w, h, stroke=1, fill=1)
+            c.setFillColor(colors.white if v in ("?", "") else PALE); c.rect(x, y - h, w, h, stroke=1, fill=1)
             _text(c, x + w / 2, y - h / 2, v, 8)
             x += w
         y -= h

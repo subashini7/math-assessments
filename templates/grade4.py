@@ -101,19 +101,25 @@ def by_lines(r):
 
 @template("4.G.A.2", "db42dc", "Find the right triangles")
 def right_triangles(r):
-    def tri(angle):
-        a, b = r.uniform(3, 4), r.uniform(2.2, 4); p = _spin([(0, 0), (a, 0), (b * math.cos(math.radians(angle)), b * math.sin(math.radians(angle)))], r.choice([0, 35, 60, 110, 160, 200, 250, 300]))
+    def tri(kind):
+        # Built from its angles, so a corner that is not square is far from it
+        # (under 65° or over 115°): the right triangles can be told by eye
+        if kind == "right":
+            x = r.uniform(30, 60); angles = [90, x, 90 - x]
+        elif kind == "acute":
+            a = r.uniform(52, 64); b = r.uniform(max(52, 116 - a), min(64, 128 - a)); angles = [a, b, 180 - a - b]
+        else:
+            big = r.choice([120, 135]); x = r.uniform(25, 180 - big - 25); angles = [big, x, 180 - big - x]
+        r.shuffle(angles)
+        al, be, ga = (math.radians(t) for t in angles)
+        ac = math.sin(be) / math.sin(ga)
+        p = _spin([(0, 0), (1, 0), (ac * math.cos(al), ac * math.sin(al))], r.choice([0, 35, 60, 110, 160, 200, 250, 300]))
         x0, y0 = min(x for x, _ in p), min(y for _, y in p); m = max(max(x for x, _ in p) - x0, max(y for _, y in p) - y0)
         return [(round((x - x0) / m, 3), round((y - y0) / m, 3)) for x, y in p]
-    k = r.choice([1, 2, 2]); kinds = [90] * k + [r.choice([115, 130]) if i % 2 else 58 for i in range(4 - k)]; r.shuffle(kinds); L = []
-    for a, deg in zip("ABCD", kinds):
-        while True:
-            p = tri(deg); c = [_corner(p, i) for i in range(3)]
-            if all(abs(x - 90) > 13 for x in c if abs(x - 90) > .5) and min(c) > 24:
-                break
-        L.append({"label": a, "pts": p})
-    good = pick_letters([a for a, d in zip("ABCD", kinds) if d == 90])
-    return ask("Which are right triangles? Write all the letters.", good, "One square corner, whichever way it is turned", wrong={pick_letters([a for a, d in zip('ABCD', kinds) if d != 90]): "Chose the ones with no square corner", "ABCD": "Chose every triangle", **({x: "Found only one of them" for x in good.split(", ")} if k > 1 else {})}, figure={"kind": "shapes", "shapes": L})
+    k = r.choice([1, 2, 2]); kinds = ["right"] * k + ["obtuse" if i % 2 else "acute" for i in range(4 - k)]; r.shuffle(kinds)
+    L = [{"label": a, "pts": tri(kind)} for a, kind in zip("ABCD", kinds)]
+    good = pick_letters([a for a, d in zip("ABCD", kinds) if d == "right"])
+    return ask("Which are right triangles? Write all the letters.", good, "One square corner, whichever way it is turned", wrong={pick_letters([a for a, d in zip('ABCD', kinds) if d != "right"]): "Chose the ones with no square corner", "ABCD": "Chose every triangle", **({x: "Found only one of them" for x in good.split(", ")} if k > 1 else {})}, figure={"kind": "shapes", "shapes": L})
 
 
 @template("4.G.A.3", "a0205d", "Lines of symmetry")
@@ -343,14 +349,15 @@ def one_degree(r):
 @template("4.MD.C.5.b", "471f63", "Count one-degree angles")
 def count_degrees(r):
     k = r.randrange(3)
+    # In degrees, as a child is taught to say them: not "15 angles of 1°"
     if k == 0:
         a, n = r.choice([5, 10, 15]), r.randint(2, 9)
-        return ask(f"An angle is made of {n} equal pieces. Each piece is {a} angles of 1°. How many degrees is the angle?", a * n, f"{n} × {a}", accept=[f"{a * n}°"], wrong={a + n: "Added instead of multiplying", a: "Counted only one piece"})
+        return ask(f"An angle is split into {n} equal parts. Each part is {a}°. How many degrees is the whole angle?", a * n, f"{n} × {a}", accept=[f"{a * n}°"], wrong={a + n: "Added instead of multiplying", a: "Gave only one part"})
     a = r.randint(20, 85)
     if k == 1:
         b = r.randint(10, 60)
-        return ask(f"An angle turns through {a} angles of 1°, then {b} more. How many degrees is it?", a + b, f"{a} + {b}", accept=[f"{a + b}°"], wrong={a - b if a > b else b - a: "Subtracted", b: "Counted only the second part"})
-    return ask(f"An angle turns through {a} angles of 1°. How many more does it need to make a right angle?", 90 - a, f"90 – {a}", accept=[f"{90 - a}°"], wrong={180 - a: "Used 180°, not 90°", 100 - a: "Took a right angle as 100°"})
+        return ask(f"An angle is {a}°. It opens {b}° more. How many degrees is it now?", a + b, f"{a} + {b}", accept=[f"{a + b}°"], wrong={a - b if a > b else b - a: "Subtracted", b: "Gave only the second part"})
+    return ask(f"An angle is {a}°. How many more degrees make a right angle?", 90 - a, f"90 – {a}", accept=[f"{90 - a}°"], wrong={180 - a: "Used 180°, not 90°", 100 - a: "Took a right angle as 100°"})
 
 
 @template("4.MD.C.6", "522dfb", "Read a protractor")
@@ -619,7 +626,10 @@ def mul22_places(r):
     t, o = b // 10 * 10, b % 10
     if r.random() < .5:
         return ask(f"Write the missing number. {nb(f'{a} × {b} = {a} × __ + {a} × {o}')}", t, f"{b} is {t} + {o}", wrong={t // 10: "Used the digit, not what it is worth", b: "Did not take off the ones"})
-    return ask(f"Write the missing number. {nb(f'{a} × {b} = __ + {a * o}')}", big(a * t), f"{a} × {t}", wrong={a * t // 10: "Multiplied by the tens digit as if it were ones", t: "Did not multiply"})
+    # Say how the number was split: the child should not have to guess that a part is a × ones
+    who = r.choice(KIDS)
+    return ask(f"To work out {a} × {b}, {who} splits {b} into {t} and {o}. {a} × {o} = {a * o}. What is {a} × {t}?", big(a * t), f"{a} × {t}",
+               accept=[str(a * t)], wrong={a * t // 10: "Multiplied by the tens digit as if it were ones", t: "Did not multiply"})
 
 
 @template("4.NBT.B.5", "a0cdda", "Make a two-digit multiplication easier")
@@ -660,7 +670,15 @@ def _div_rem(r, digits):
     if k == 1:
         return ask(f"{big(n)} {t} are put in bags of {d}. How many full bags is that?", big(q), f"{big(n)} ÷ {d} is {big(q)}, with {m} left over", wrong={big(q + 1): "Counted the bag that is not full", m: "Gave what is left over", big(q * 10): "One place too big"})
     if k == 2:
-        return ask(f"{big(n)} {t} are shared equally between {d} children. How many are left over?", m, f"{d} × {big(q)} = {big(n - m)}", wrong={big(q): "Found how many each child gets", d - m: "Found how many more are needed"})
+        # Several settings, and sometimes the share rather than what is left
+        each = r.random() < .4
+        story = r.choice([f"{big(n)} {t} are shared equally between {d} children.", f"{big(n)} chairs are set out in rows of {d}.",
+                          f"{big(n)} eggs are packed in boxes of {d}."])
+        if each and "children" in story:
+            return ask(f"{story} How many does each child get?", big(q), f"{big(n)} ÷ {d} is {big(q)}, with {m} left over",
+                       wrong={m: "Gave what is left over", big(q + 1): "Counted one more than there is enough for"})
+        left = "How many are left over?" if "children" in story else "How many chairs are in the row that is not full?" if "chairs" in story else "How many eggs are left over?"
+        return ask(f"{story} {left}", m, f"{d} × {big(q)} = {big(n - m)}", wrong={big(q): "Found how many fit, not how many are left", d - m: "Found how many more are needed"})
     return ask(f"Write the missing number. {nb(f'{big(n)} = {d} × __ + {m}')}", big(q), f"{big(n - m)} ÷ {d}", wrong={big(q + 1): "One too many", big(q - 1): "One too few", big(q * 10): "One place too big"})
 
 
@@ -767,7 +785,8 @@ def separate(r):
     a, c, b = _ab(r); who = r.choice(KIDS); s = a + c; t = r.choice([("pie", "eats"), ("cake", "eats"), ("pizza", "eats")])
     if r.random() < .5:
         return ask(f"{who} has a whole {t[0]} and {t[1]} {a}/{b} of it. What fraction is left?", frac(F(b - a, b)), f"{b}/{b} – {a}/{b}", accept=[f"{b - a}/{b}"], wrong={f"{a}/{b}": "Gave the part eaten", str(b - a): "Counted the parts, not the fraction"})
-    return ask(f"{s}/{b} of a {t[0]} is left. {who} {t[1]} {a}/{b} of the whole {t[0]}. What fraction is left now?", f"{c}/{b}", f"{s}/{b} – {a}/{b}", wrong={f"{s + a}/{b}": "Added instead of subtracting", f"{b - a}/{b}": "Started from a whole one"})
+    return ask(f"A {t[0]} is cut into {b} equal pieces. {s} pieces are left. {who} {t[1]} {a} of them. What fraction of the {t[0]} is left now?", f"{c}/{b}", f"{s}/{b} – {a}/{b}",
+               wrong={f"{s + a}/{b}": "Added instead of subtracting", f"{b - a}/{b}": "Started from a whole one", str(c): "Counted the pieces, not the fraction"})
 
 
 def _sum_text(parts, b):
@@ -879,7 +898,7 @@ def mul_frac(r):
 
 def _mul_story(r):
     n, a, b = _nab(r); who = r.choice(KIDS); f = f"{a}/{b}"
-    t, q, u = r.choice([(f"{who} runs {f} of a mile on each of {n} days.", "How many miles is that?", "miles"), (f"Each of {n} people eats {f} of a pound of fish.", "How many pounds is that?", "pounds"), (f"One batch takes {f} of a cup of sugar. {who} makes {n} batches.", "How many cups is that?", "cups"), (f"{who} fills {n} jars with {f} of a liter each.", "How many liters is that?", "liters")])
+    t, q, u = r.choice([(f"{who} runs {f} of a mile on each of {n} days.", "How many miles in total?", "miles"), (f"Each of {n} people eats {f} of a pound of fish.", "How many pounds in total?", "pounds"), (f"One batch takes {f} of a cup of sugar. {who} makes {n} batches.", "How many cups in total?", "cups"), (f"{who} fills {n} jars with {f} of a liter each.", "How many liters in total?", "liters")])
     return t, q, u, n, a, b
 
 
@@ -890,7 +909,7 @@ def mul_story(r):
 
 @template("4.NF.B.4.c", "4d7712", "Choose an equation for a fraction story")
 def mul_story_eq(r):
-    t, q, u, n, a, b = _mul_story(r); return choose(r, f"{t} x is how many {u} that is. Which is right?", f"x = {n} × {a}/{b}", {f"x = {n} + {a}/{b}": "Added instead of multiplying equal groups", f"x = {n} – {a}/{b}": "Subtracted instead of multiplying equal groups"}, "")
+    t, q, u, n, a, b = _mul_story(r); return choose(r, f"{t} x is the number of {u} in total. Which is right?", f"x = {n} × {a}/{b}", {f"x = {n} + {a}/{b}": "Added instead of multiplying equal groups", f"x = {n} – {a}/{b}": "Subtracted instead of multiplying equal groups"}, "")
 
 
 # ---- Tenths and hundredths
@@ -962,8 +981,17 @@ def sign_dec(r):
 
 @template("4.NF.C.7", "971e94", "Decimals of different wholes")
 def dec_whole(r):
-    x, y = r.sample(KIDS, 2); a, b = r.choice([("0.5", "0.25"), ("0.5", "0.5"), ("0.6", "0.5"), ("0.4", "0.3"), ("0.75", "0.5"), ("0.2", "0.2")]); n = r.choice([10, 20, 100]); k = r.choice([3, 4, 10]); u = "m" if n > 10 else r.choice(["m", "km"]); p, q = D(a) * n, D(b) * n * k
-    return choose(r, f"{x} walks {a} of {an(n)} {u} path. {y} walks {b} of {an(n * k)} {u} path. Who walks further?", y, {x: "Compared the decimals, not the lengths" if a != b else "Chose the shorter one", "it is the same": "Compared the decimals without looking at the size of the whole"}, f"{dec(p)} {u} and {dec(q)} {u}")
+    # The everyday word first, the decimal beside it: the point is that the same
+    # decimal of a longer path is a longer walk
+    x, y = r.sample(KIDS, 2)
+    words = {"0.5": "half", "0.25": "a quarter", "0.75": "three quarters"}
+    a, b = r.choice([("0.5", "0.25"), ("0.5", "0.5"), ("0.75", "0.5"), ("0.25", "0.25"), ("0.75", "0.25")])
+    n = r.choice([20, 40, 100]); k = r.choice([2, 3, 4]); u = "m"
+    p, q = D(a) * n, D(b) * n * k
+    right = y if q > p else x if p > q else "the same"
+    why = {x: "Compared the decimals, not the lengths", y: "Chose the shorter walk", "the same": "Compared the decimals without looking at the size of the path"}
+    return choose(r, f"{x} walks {words[a]} ({a}) of {an(n)} {u} path. {y} walks {words[b]} ({b}) of {an(n * k)} {u} path. Who walks further?",
+                  right, {o: why[o] for o in (x, y, "the same") if o != right}, f"{dec(p)} {u} and {dec(q)} {u}")
 
 
 # ---- Times as many
@@ -989,6 +1017,19 @@ def _cmp_story(r):
 def cmp_mul(r):
     x, y, a, b, t = _cmp_story(r); s = r.choice([f"{x} has {b} {t}. {y} has {a} times as many. How many does {y} have?", f"A pen costs ${b}. A bag costs {a} times as much. How many dollars is the bag?", f"A cat weighs {b} pounds. A dog weighs {a} times as much. How many pounds is the dog?"])
     return ask(s, a * b, f"{a} × {b}", wrong={a + b: "Added: found how many with more, not times as many", a * b + b: "Counted one group too many", a * b - b: "Counted one group too few"})
+
+
+@template("4.OA.A.2", "b8565b 195e87", "Times as many, or more than")
+def times_or_more(r):
+    # The grade 4 mix-up: "9 times as many" read as "9 more than"
+    x, y, a, b, t = _cmp_story(r)
+    if r.random() < .5:
+        z = r.choice([k for k in KIDS if k not in (x, y)])
+        return ask(f"{x} has {b} {t}. {y} has {a} more than {x}. {z} has {a} times as many as {x}. How many more {t} does {z} have than {y}?",
+                   a * b - a - b, f"{z} has {a * b}, {y} has {a + b}", wrong={a * b: f"Gave how many {z} has", a + b: f"Gave how many {y} has",
+                   0: "Read times as many and more than as the same"})
+    return choose(r, f"Which means {nb(f'{b} × {a}')}?", f"{a} times as many as {b}",
+                  {f"{a} more than {b}": "Read times as many as more than", f"{b} more than {a}": "Read times as many as more than"}, "")
 
 
 @template("4.OA.A.2", "81f35b", "Times as many: divide")
@@ -1177,9 +1218,9 @@ def area_model(r):
     cells = [[a1 * 10 * b1 * 10, a2 * b1 * 10], [a1 * 10 * b2, a2 * b2]]
     i, j = r.randrange(2), r.randrange(2)
     ans = cells[i][j]
-    shown = [[("?" if (x, y) == (i, j) else f"{v:,}") for y, v in enumerate(row)] for x, row in enumerate(cells)]
+    shown = [[("" if (x, y) == (i, j) else f"{v:,}") for y, v in enumerate(row)] for x, row in enumerate(cells)]
     digits = [[a1 * b1, a2 * b1], [a1 * b2, a2 * b2]][i][j]
-    return ask(f"The area model shows {a} × {b}. What number goes where the ? is?", ans,
+    return ask(f"The area model shows {a} × {b}. What number goes in the empty box?", ans,
                f"{[a1 * 10, a2][j]} × {[b1 * 10, b2][i]}", accept=[f"{ans:,}"],
                wrong={digits: "Left out the zeros of the tens" } if digits != ans else {},
                figure={"kind": "area", "cols": [a1 * 10, a2], "rows": [b1 * 10, b2], "cells": shown})
