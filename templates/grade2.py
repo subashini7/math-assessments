@@ -755,3 +755,61 @@ def check_addition(r):
     return choose(r, f"Which one checks {a} + {b} = {a + b}?", nb(f"{a + b} – {b}"),
                   {nb(f"{a + b} + {b}"): "Added again instead of taking away", nb(f"{a} – {b}"): "Took away from the wrong number"}, "")
 
+
+# Reading an addition or subtraction shown as jumps on a number line. Learning Commons only
+# has drawing them (2.MD.B.6, not on a sheet), so this is filed under adding and
+# subtracting within 100 using strategies.
+def _jumps(r, add):
+    """Jumps of 10 on a 50-wide stretch of the line, marked in fives: start, end, and the picture."""
+    n, size = r.choice([2, 3, 3, 4]), 10
+    low = 10 * r.randint(0, 5)                      # the line runs from low to low + 50
+    if add:
+        start = low + 5 * r.randint(0, (50 - n * size) // 5)
+    else:
+        start = low + 5 * r.randint((n * size) // 5, 10)
+    sign = 1 if add else -1
+    end = start + sign * n * size
+    hops = [(start + sign * k * size, start + sign * (k + 1) * size) for k in range(n)]
+    fig = {"kind": "numberline", "parts": 1, "tick": 5, "min": low, "max": low + 50, "label_every": 10,
+           "points": {"": (start - low) // 5}, "jumps": [((a - low) // 5, (b - low) // 5, f"{'+' if add else '–'}{size}") for a, b in hops]}
+    return start, end, n, size, fig
+
+
+@template("2.NBT.B.5", "39d56a", "Read an addition on a number line")
+def jumps_add(r):
+    start, end, n, size, fig = _jumps(r, True)
+    return ask(f"Start at the dot, {start}. Follow the jumps. What number do they end on?", end, f"{start} + {n * size}",
+               wrong={start + size: "Counted only one jump", start + n: "Counted each jump as 1"}, figure=fig)
+
+
+@template("2.NBT.B.5", "41093b", "Read a subtraction on a number line")
+def jumps_sub(r):
+    start, end, n, size, fig = _jumps(r, False)
+    return ask(f"Start at the dot, {start}. Follow the jumps back. What number do they end on?", end, f"{start} – {n * size}",
+               wrong={start + n * size: "Jumped forward instead of back", start - size: "Counted only one jump"}, figure=fig)
+
+
+@template("1.MD.C.4", "41a594 90e477 2ee06e", "Read a picture graph")
+def picture_graph(r):
+    names = r.sample([("star", "stars"), ("square", "squares"), ("circle", "circles"), ("triangle", "triangles")], 3)
+    while True:
+        ns = [r.randint(2, 9) for _ in names]
+        if len(set(ns)) == 3:
+            break
+    fig = {"kind": "objects", "groups": [{"n": n, "shape": s, "arrange": "line"} for (s, _), n in zip(names, ns)]}
+    intro = "Each picture is one shape seen in a room."
+    k = r.randrange(3)
+    if k == 0:
+        i, j = sorted(r.sample(range(3), 2), key=lambda x: -ns[x])
+        return ask(f"{intro} How many more {names[i][1]} than {names[j][1]}?", ns[i] - ns[j], f"{ns[i]} – {ns[j]}",
+                   wrong={ns[i]: f"Gave how many {names[i][1]}", ns[i] + ns[j]: "Added instead of finding the difference"}, figure=fig)
+    most = r.random() < .5
+    i = ns.index(max(ns) if most else min(ns))
+    if k == 1:
+        other = names[ns.index(min(ns) if most else max(ns))][1]
+        return ask(f"{intro} Which shape was seen the {'most' if most else 'least'}? Write its name.", names[i][1], f"{ns[i]} {names[i][1]}",
+                   accept=[names[i][0]], wrong={other: "Read the graph the wrong way"}, figure=fig)
+    i = r.randrange(3)
+    return ask(f"{intro} How many {names[i][1]} were seen?", ns[i], "Count the pictures in that row",
+               wrong={ns[i] - 1: "Missed one", ns[i] + 1: "Counted one twice"}, figure=fig)
+

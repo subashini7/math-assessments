@@ -693,16 +693,25 @@ def draw_figure(c, fig, fx, fy, fw, fh):
         # Whole numbers are printed; `points` are letters at a count of parts from the
         # left end, which is `min` (0 if not given). `label_every` prints fewer numbers.
         d, low, every = fig["parts"], fig.get("min", 0), fig.get("label_every", 1)
-        top = fig["max"] - low
+        tick = fig.get("tick", 1)               # a whole step between printed ticks (default 1)
+        top = (fig["max"] - low) // tick
         x0, x1, y = fx + 6, fx + fw - 6, fy + fh / 2
         c.line(x0 - 4, y, x1 + 4, y)
         c.setFillColor(colors.black); c.setFont("Helvetica", 8)
         for t in range(top * d + 1):
             tx, whole = x0 + (x1 - x0) * t / (top * d), t % d == 0
             c.line(tx, y - (5 if whole else 3), tx, y + (5 if whole else 3))
-            if whole and (low + t // d) % every == 0:
-                c.drawCentredString(tx, y - 14, str(low + t // d).replace("-", "–"))
+            if whole and (low + t // d * tick) % every == 0:
+                c.drawCentredString(tx, y - 14, str(low + t // d * tick).replace("-", "–"))
         c.setFont("Helvetica-Bold", 8.5)
+        for a, b, text in fig.get("jumps", []):
+            # A hop from a to b (counts of parts from the left end), dotted, labelled above
+            xa, xb = (x0 + (x1 - x0) * t / (top * d) for t in (a, b))
+            hgt = min(12, abs(xb - xa) * .6)
+            c.setDash(1.2, 1.5); c.setLineWidth(.7)
+            path = c.beginPath(); path.moveTo(xa, y + 2); path.curveTo(xa, y + 2 + hgt, xb, y + 2 + hgt, xb, y + 2)
+            c.drawPath(path, stroke=1, fill=0); c.setDash(); c.setLineWidth(1)
+            c.setFont("Helvetica", 6.5); c.drawCentredString((xa + xb) / 2, y + 4 + hgt, text); c.setFont("Helvetica-Bold", 8.5)
         for label, t in fig["points"].items():
             assert 0 <= t <= top * d, fig
             tx = x0 + (x1 - x0) * t / (top * d)
