@@ -5,6 +5,7 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm";
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./config.js";
 import * as data from "./data.js";
+import { sectionsFor, coveredToStore, coveredSummary } from "./sections.js";
 
 const sb = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: { flowType: "pkce", persistSession: true, detectSessionInUrl: true },
@@ -40,6 +41,51 @@ function fillLevels(select, chosen) {
     return o;
   }));
 }
+// The checklist of sections the class has covered, for a level that has them (grade
+// 5); hidden for any other. `covered` null means every section is ticked.
+function drawSections(box, level, covered) {
+  const groups = sectionsFor(level);
+  box.hidden = !groups;
+  if (!groups) return box.replaceChildren();
+  const legend = document.createElement("legend");
+  legend.textContent = "Sections covered in class";
+  const note = document.createElement("p");
+  note.className = "quiet small";
+  note.textContent = "Untick what the class has not covered yet. New questions come only from ticked sections; earlier mistakes and review still come back.";
+  const parts = [legend, note];
+  for (const [domain, list] of groups) {
+    const h = document.createElement("div");
+    h.className = "domain small";
+    h.textContent = domain;
+    parts.push(h);
+    for (const [code, name] of list) {
+      const row = document.createElement("label");
+      row.className = "tick";
+      const box1 = document.createElement("input");
+      box1.type = "checkbox";
+      box1.value = code;
+      box1.checked = !covered || covered.includes(code);
+      const text = document.createElement("span");
+      text.textContent = `${name} `;
+      const c = document.createElement("span");
+      c.className = "quiet small";
+      c.textContent = code;
+      text.append(c);
+      row.append(box1, text);
+      parts.push(row);
+    }
+  }
+  box.replaceChildren(...parts);
+}
+const ticked = (box) => [...box.querySelectorAll("input:checked")].map((i) => i.value);
+// Redraws the checklist when the level changes, keeping what was ticked.
+function followLevel(select, box) {
+  select.addEventListener("change", () => {
+    const now = box.hidden ? null : ticked(box);
+    drawSections(box, select.value, now && now.length ? now : null);
+  });
+}
+
 async function busy(button, fn) {
   button.disabled = true;
   try { return await fn(); } finally { button.disabled = false; }
@@ -75,6 +121,7 @@ async function enter(session) {
   show("signed-in");
   startPython();                  // loads while the parent looks at the list
   fillLevels($("new-level"), "1");
+  drawSections($("new-sections"), "1", null);
   try {
     family = await data.startFamily(sb);
     children = await data.listChildren(sb);
@@ -96,12 +143,16 @@ function childRow(child) {
   const li = $("child-row").content.firstElementChild.cloneNode(true);
   const view = li.querySelector(".view"), editor = li.querySelector(".editor");
   li.querySelector(".name").textContent = child.nickname;
-  li.querySelector(".level").textContent = data.levelName(child.level);
+  li.querySelector(".level").textContent = [data.levelName(child.level), coveredSummary(child.level, child.covered)]
+    .filter(Boolean).join(" · ");
   const name = editor.querySelector(".e-name"), level = editor.querySelector(".e-level"), msg = editor.querySelector(".msg");
+  const sections = editor.querySelector(".e-sections");
+  followLevel(level, sections);
 
   li.querySelector(".edit").addEventListener("click", () => {
     name.value = child.nickname;
     fillLevels(level, child.level);
+    drawSections(sections, child.level, child.covered);
     say(msg, "");
     view.hidden = true;
     editor.hidden = false;
@@ -114,7 +165,8 @@ function childRow(child) {
   editor.addEventListener("submit", async (e) => {
     e.preventDefault();
     try {
-      const saved = await busy(e.submitter, () => data.changeChild(sb, child.id, name.value, level.value));
+      const covered = coveredToStore(level.value, ticked(sections));
+      const saved = await busy(e.submitter, () => data.changeChild(sb, child.id, name.value, level.value, covered));
       children = children.map((c) => (c.id === saved.id ? saved : c));
       drawChildren();
     } catch (err) {
@@ -152,16 +204,20 @@ function askRemove(child) {
   d.showModal();
 }
 
+followLevel($("new-level"), $("new-sections"));
+
 $("add-child").addEventListener("submit", async (e) => {
   e.preventDefault();
   const msg = $("add-msg");
   const problem = data.nicknameProblem($("new-name").value);
   if (problem) return say(msg, problem);
   try {
-    const added = await busy(e.submitter, () => data.addChild(sb, family, $("new-name").value, $("new-level").value));
+    const covered = coveredToStore($("new-level").value, ticked($("new-sections")));
+    const added = await busy(e.submitter, () => data.addChild(sb, family, $("new-name").value, $("new-level").value, covered));
     children.push(added);
     drawChildren();
     $("new-name").value = "";
+    drawSections($("new-sections"), $("new-level").value, null);
     say(msg, `${added.nickname} was added.`, "ok");
   } catch (err) {
     say(msg, err.message);
@@ -336,7 +392,7 @@ async function nextSheet(child, li, button) {
     button.textContent = "Making…";
     const saved = await data.childSheets(sb, child.id);
     const got = await python("next_sheets", { level: child.level, nickname: child.nickname, how_many: 1,
-      again: child.ask_again ?? [], ...data.forPython(saved) });
+      again: child.ask_again ?? [], covered: child.covered ?? null, ...data.forPython(saved) });
     if (got.short) throw new Error(got.short);
     const sheet = got.sheets[0];
     await data.saveSheet(sb, child.id, sheet);

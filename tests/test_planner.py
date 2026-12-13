@@ -124,6 +124,22 @@ def test_another_parent_gets_nothing():
     assert skills.credit_from_parts([vol(1, "5.MD.C.5.b", True, "9 cm³")]) == ({}, {})
 
 
+
+def test_new_questions_only_from_sections_covered():
+    import core
+    # Nothing marked yet: every pick is new material, so all come from the ticked sections
+    for covered in (["5.NBT.A", "5.NBT.B"], ["5.NF.A", "5.NF.B", "5.OA.A"]):
+        picks = core.plan([], "5", 1, covered=covered)["picks"]
+        assert len(picks) == 10 and all(skills.section_of(p["standard"]) in covered for p in picks), picks
+    # One small section still fills a sheet, with more practice on it
+    picks = core.plan([], "5", 1, covered=["5.G.A"])["picks"]
+    assert len(picks) == 10 and {skills.section_of(p["standard"]) for p in picks} == {"5.G.A"}
+    # All sections, or none chosen, plan as before
+    assert core.plan([], "5", 1, covered=None)["picks"] == core.plan([], "5", 1)["picks"]
+    # Other grades ignore it
+    assert core.plan([], "4", 1, covered=["5.G.A"])["picks"] == core.plan([], "4", 1)["picks"]
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

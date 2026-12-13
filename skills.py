@@ -313,6 +313,11 @@ def load_syllabus():
     return _json.loads(SYLLABUS.read_text()) if SYLLABUS.exists() else None
 
 
+def section_of(code):
+    """The section (cluster) a standard is in: 5.NF.B.4.a -> 5.NF.B."""
+    return ".".join(code.split(".")[:3])
+
+
 def domain_of(code):
     """NF in 5.NF.B.5.a; HSA-SSE in HSA-SSE.A.1 (high school codes lead with it);
     CALC in CALC-1.0 (Calculus and AP Statistics have no domains)."""
@@ -379,7 +384,7 @@ def unlocks_for(syl, grade):
 
 
 def plan_tests(rec, comp=None, base_grade=None, n=10, quota=None, coverage_grades=None,
-               today=None, only_grade=None, can_ask=None):
+               today=None, only_grade=None, can_ask=None, covered=None):
     """What the next sheet should ask, weighing all three reasons at once.
 
     FAILURE   something is known to be wrong - retest it. If the method has failed
@@ -398,6 +403,12 @@ def plan_tests(rec, comp=None, base_grade=None, n=10, quota=None, coverage_grade
 
     `can_ask(code)`, if given, says whether a question exists for a standard; one
     without is passed over, and listed in `no_question`.
+
+    `covered`, for a grade-5 student, is the sections (clusters such as "5.NF.A")
+    their class has covered; None is all of them. New material - coverage, gaps and
+    readiness - then comes only from covered sections: a grade-5 standard in one,
+    or a grade-6 standard all of whose grade-5 foundations are in one. Failures and
+    review are kept: those standards were asked, so they have been met.
 
     Returns the picks in priority order plus the blocked list, because "why is
     this NOT on the test" is as useful to a parent as what is.
@@ -444,7 +455,7 @@ def plan_tests(rec, comp=None, base_grade=None, n=10, quota=None, coverage_grade
 
     def add(code, why, source, grade):
         bucket = "failure" if source.startswith("failure") else source
-        if (code in seen and source != "failure-practice") or len(picks) >= n or used.get(bucket, 0) >= quota.get(bucket, n):
+        if (code in seen and source not in ("failure-practice", "covered-practice")) or len(picks) >= n or used.get(bucket, 0) >= quota.get(bucket, n):
             return
         if inside is not None and code not in inside:
             return
@@ -472,6 +483,18 @@ def plan_tests(rec, comp=None, base_grade=None, n=10, quota=None, coverage_grade
                       "unasked": sorted((rec[code].get("unasked", {}) if code in rec else
                                          prereq.sheet_components(code) if (grade_key(code) in show_parts) else {}).values())})
 
+    def taught(code):
+        """Whether `code` may be asked as new material, given the covered sections."""
+        if covered is None or base_grade != "5":
+            return True
+        g = grade_key(code)
+        if g == "5":
+            return section_of(code) in covered
+        if g == "6":
+            foundations = [l for l, hs in unlocks.items() if code in hs]
+            return bool(foundations) and all(section_of(f) in covered for f in foundations)
+        return True
+
     def coverage_candidates():
         """(code, grade) never asked and askable on a sheet, lowest grade first.
         Above the base grade a standard whose known grade-5 foundations are not
@@ -486,7 +509,7 @@ def plan_tests(rec, comp=None, base_grade=None, n=10, quota=None, coverage_grade
             order = [c for tier in __import__("itertools").zip_longest(*by_domain.values())
                      for c in tier if c]
             for code in order:
-                if code in rec or parent.get(code) in rec or code in no_sheet:
+                if code in rec or parent.get(code) in rec or code in no_sheet or not taught(code):
                     continue
                 if g != base_grade:
                     foundations = [l for l, hs in unlocks.items() if code in hs]
@@ -500,7 +523,7 @@ def plan_tests(rec, comp=None, base_grade=None, n=10, quota=None, coverage_grade
         Same readiness gate as coverage_candidates."""
         for g in coverage_grades:
             for code in sorted(c for c in rec if rec[c].get("unasked")
-                               and c in members(g) and c not in no_sheet):
+                               and c in members(g) and c not in no_sheet and taught(c)):
                 foundations = [l for l, hs in unlocks.items() if code in hs]
                 if g == base_grade or all(mastered(f) for f in foundations):
                     yield code, g
@@ -563,7 +586,7 @@ def plan_tests(rec, comp=None, base_grade=None, n=10, quota=None, coverage_grade
             g = level_of(code)
             # Readiness is for first asks. Anything already answered comes back
             # through failure (if last wrong) or review (on its schedule).
-            if g == base_grade or code in seen or code in no_sheet or code in rec:
+            if g == base_grade or code in seen or code in no_sheet or code in rec or not taught(code):
                 continue
             foundations = sorted(l for l, hs in unlocks.items() if code in hs)
             unmet = [f for f in foundations if not mastered(f)]
@@ -593,6 +616,16 @@ def plan_tests(rec, comp=None, base_grade=None, n=10, quota=None, coverage_grade
             add(code, "asked, but parts of it never have been", "coverage", g)
         for code, why in due_for_review():
             add(code, why, "review", level_of(code))
+
+    # Few sections covered so far: rather than no sheet, more practice on the
+    # standards of the covered sections, those not yet mastered first.
+    if covered is not None and base_grade == "5" and len(picks) < n:
+        pool = [c for c in sorted(roster.get("5") or {}, key=lambda c: (c in rec and status(rec[c]) == "mastered", c))
+                if taught(c) and c not in no_sheet and (not can_ask or can_ask(c))]
+        for k in range(3 * n):
+            if len(picks) >= n or not pool:
+                break
+            add(pool[k % len(pool)], "more practice on a section covered in class", "covered-practice", "5")
 
     seen_b = {}
     for b in blocked:

@@ -40,25 +40,26 @@ export async function startFamily(sb) {
 }
 
 export async function listChildren(sb) {
-  const { data, error } = await sb.from("children").select("id, nickname, level, created_at, ask_again").order("created_at");
+  const { data, error } = await sb.from("children").select("id, nickname, level, covered, created_at, ask_again").order("created_at");
   if (error) throw new Error(friendly(error));
   return data;
 }
 
-export async function addChild(sb, family, nickname, level) {
+// `covered`: the grade-5 sections the class has covered, or null for all of them.
+export async function addChild(sb, family, nickname, level, covered = null) {
   const problem = nicknameProblem(nickname);
   if (problem) throw new Error(problem);
   const { data, error } = await sb.from("children")
-    .insert({ family_id: family, nickname: nickname.trim(), level }).select("id, nickname, level, created_at").single();
+    .insert({ family_id: family, nickname: nickname.trim(), level, covered }).select("id, nickname, level, covered, created_at").single();
   if (error) throw new Error(friendly(error, nickname.trim()));
   return data;
 }
 
-export async function changeChild(sb, id, nickname, level) {
+export async function changeChild(sb, id, nickname, level, covered = null) {
   const problem = nicknameProblem(nickname);
   if (problem) throw new Error(problem);
   const { data, error } = await sb.from("children")
-    .update({ nickname: nickname.trim(), level }).eq("id", id).select("id, nickname, level, created_at");
+    .update({ nickname: nickname.trim(), level, covered }).eq("id", id).select("id, nickname, level, covered, created_at, ask_again");
   if (error) throw new Error(friendly(error, nickname.trim()));
   if (!data.length) throw new Error("That child could not be found. Reload the page.");
   return data[0];

@@ -40,7 +40,7 @@ def record(papers, again=None):
     return {"standards": skills.record(papers, again), "parts": skills.component_record(papers)}
 
 
-def plan(papers, grade, sheets=1, only_grade=None, again=None, today=None):
+def plan(papers, grade, sheets=1, only_grade=None, again=None, today=None, covered=None):
     """What the next `sheets` sheets should ask, planned together.
 
     Returns skills.plan_tests' result: "picks" in priority order, each with its
@@ -54,7 +54,7 @@ def plan(papers, grade, sheets=1, only_grade=None, again=None, today=None):
     comp = skills.component_record(papers)
     quota = {b: q * sheets for b, q in skills.QUOTA.items()}
     return skills.plan_tests(rec, comp, base_grade=grade, n=QUESTIONS_PER_SHEET * sheets, quota=quota,
-                             only_grade=only_grade, today=today,
+                             only_grade=only_grade, today=today, covered=covered,
                              can_ask=lambda c: bool(templates.for_standard(c, parts_map)))
 
 

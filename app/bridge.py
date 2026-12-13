@@ -61,7 +61,7 @@ def papers_from_db(sheets, papers, answers):
     return out
 
 
-def next_sheets(level, nickname, sheets, papers, answers, how_many=1, seed=None, again=None):
+def next_sheets(level, nickname, sheets, papers, answers, how_many=1, seed=None, again=None, covered=None):
     """The next `how_many` sheets for a child: plan, fill and draw, as new_sheet.py
     and make_tests.py do on the computer.
 
@@ -70,6 +70,7 @@ def next_sheets(level, nickname, sheets, papers, answers, how_many=1, seed=None,
     "short": None or why the plan ran short}, each sheet with its letter, seed,
     qr_payload, spec, questions (to save), a plain list for the preview, and the
     PDF as base64. `again` is the child's ask-again list (see skills.ask_again).
+    `covered` is the grade-5 sections the child's class has covered (None: all).
 
     Sheets not marked yet count as earlier sheets of the same batch (see
     plan_after), so the new sheet asks about other things, as new_sheet.py
@@ -78,11 +79,13 @@ def next_sheets(level, nickname, sheets, papers, answers, how_many=1, seed=None,
     marked = papers_from_db(sheets, papers, answers)
     done = {p["test_id"] for p in marked}
     waiting = [s for s in sheets if s["letter"] not in done]
-    planned = plan_after(marked, level, how_many, again, waiting)
+    covered = list(covered) if covered else None
+    planned = plan_after(marked, level, how_many, again, waiting, covered)
     if len(planned["picks"]) < core.QUESTIONS_PER_SHEET * how_many:
+        more = " Tick more of the sections covered in class, under Edit." if covered else ""
         return {"sheets": [], "unmarked": [], "short": (
             f"Only {len(planned['picks'])} things to ask about have questions written for them; "
-            f"{core.QUESTIONS_PER_SHEET * how_many} are needed.")}
+            f"{core.QUESTIONS_PER_SHEET * how_many} are needed.{more}")}
     # Only sheets made from templates: a sheet written by hand has no template to
     # count, and new_sheet.py on the computer looks only at those too
     made = [s["questions"] for s in sheets if s.get("questions") and all(q.get("template") for q in s["questions"])]
@@ -101,7 +104,7 @@ def next_sheets(level, nickname, sheets, papers, answers, how_many=1, seed=None,
     return {"sheets": out, "unmarked": sorted(s["letter"] for s in waiting), "short": None}
 
 
-def plan_after(marked, level, how_many, again, waiting):
+def plan_after(marked, level, how_many, again, waiting, covered=None):
     """The plan for `how_many` new sheets, when the sheets `waiting` have been made
     but not marked: a batch of all of them, planned together, less what the waiting
     sheets already ask. Each standard is taken off once for each time a waiting
@@ -111,7 +114,7 @@ def plan_after(marked, level, how_many, again, waiting):
     If too few are left (the child is near the end of what has templates), the
     plan is made as if nothing were waiting: a repeat is better than no sheet."""
     need = core.QUESTIONS_PER_SHEET * how_many
-    plain = core.plan(marked, level, how_many, again=again)
+    plain = core.plan(marked, level, how_many, again=again, covered=covered)
     asked = {}
     for s in waiting:
         for q in s.get("questions") or []:
@@ -121,7 +124,7 @@ def plan_after(marked, level, how_many, again, waiting):
         return plain
     extra = -(-sum(asked.values()) // core.QUESTIONS_PER_SHEET)       # the waiting sheets, as whole sheets
     for total in range(how_many + extra, how_many + extra + 3):        # a little wider if the plan runs short
-        planned = core.plan(marked, level, total, again=again)
+        planned = core.plan(marked, level, total, again=again, covered=covered)
         left, keep = dict(asked), []
         for pk in planned["picks"]:
             if left.get(pk["standard"]):
