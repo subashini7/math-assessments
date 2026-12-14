@@ -15,3 +15,6 @@ cache/*
 !cache/syllabus.json
 !cache/components.json
 !cache/prereqs.json
+
+# Notes kept locally: the publisher's Math in Focus contents list
+MathInFocus.md
