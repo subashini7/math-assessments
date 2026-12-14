@@ -17,6 +17,7 @@ from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
 from reportlab.platypus import Paragraph, Table, TableStyle
 from reportlab.lib.styles import ParagraphStyle
+from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.lib import colors
 from reportlab.graphics.barcode import qr
 from reportlab.graphics.shapes import Drawing
@@ -839,7 +840,15 @@ def draw_figure(c, fig, fx, fy, fw, fh):
 # and an old one must keep the boxes that are on its paper.
 SIDE = 25
 
-def questions_page(c, code, qs, spec):
+def _fit(c, text, font, size, width, smallest=8):
+    """Draws nothing; the font size at which `text` fits in `width`, down to `smallest`.
+    A line that fits keeps its size, so ordinary sheets are unchanged."""
+    while size > smallest and stringWidth(text, font, size) > width:
+        size -= 0.5
+    return size
+
+
+def questions_page(c, code, qs, spec, with_qr=True):
     # The four corner markers are no longer printed. Registration is done on the
     # ten answer boxes (align_and_crop.py), which survives a cut-off edge; the
     # markers were only ever used by the earlier corner-based alignment and were
@@ -853,14 +862,16 @@ def questions_page(c, code, qs, spec):
     # sheet decoded at 85px, two failed at roughly 50-65px and had to be read
     # as whole pages instead. 90pt gives about 45% more linear resolution for
     # the same framing, at no cost but a little margin.
-    qsize = 90
-    qr_code(c, payload, W - M - qsize + 4, H - M - qsize + 8, qsize)
+    qsize = 90 if with_qr else -12          # a sheet only to read (a review) needs no code
+    if with_qr:
+        qr_code(c, payload, W - M - qsize + 4, H - M - qsize + 8, qsize)
+    room = W - M - qsize - 12 - side
     c.setFillColor(NAVY)
     c.setFont("Helvetica-Bold", 20)
     c.drawString(side, H - M - 14, f"Math Practice Test {code}")
     c.setFillColor(GREY)
-    c.setFont("Helvetica", 12)
     if spec.get("student"):
+        c.setFont("Helvetica", _fit(c, spec["student"], "Helvetica", 12, room))
         c.drawString(side, H - M - 36, spec["student"])
     # The rule stops short of the QR instead of running under it: a line across
     # the code is exactly the kind of interference that stops it decoding, and a
@@ -920,13 +931,18 @@ def skill_of(q):
     return SK[key] if key in SK else (q["name"], q["standard"], q["parts"])
 
 def answers_page(c, code, qs, spec):
+    head = f"Answer Key: Math Practice Test {code}" + (f" ({spec['student']})" if spec.get("student") else "")
+    down = 0                                # a title too long for the heading gets its own line
+    if spec.get("student") and stringWidth(head, "Helvetica-Bold", 20) > W - 2 * M:
+        head, down = f"Answer Key: Math Practice Test {code}", 16
+        c.setFillColor(GREY); c.setFont("Helvetica", _fit(c, spec["student"], "Helvetica", 12, W - 2 * M))
+        c.drawString(M, H - M - 32, spec["student"])
     c.setFillColor(NAVY); c.setFont("Helvetica-Bold", 20)
-    c.drawString(M, H - M - 14, f"Answer Key: Math Practice Test {code}"
-                 + (f" ({spec['student']})" if spec.get("student") else ""))
+    c.drawString(M, H - M - 14, head)
     c.setFillColor(GREY); c.setFont("Helvetica", 10.5)
-    c.drawString(M, H - M - 32, "Answers involving money or ages should include units ($, ¢, years). Working shows one way to solve each.")
+    c.drawString(M, H - M - 32 - down, "Answers involving money or ages should include units ($, ¢, years). Working shows one way to solve each.")
     c.setStrokeColor(NAVY); c.setLineWidth(1.2)
-    c.line(M, H - M - 42, W - M, H - M - 42)
+    c.line(M, H - M - 42 - down, W - M, H - M - 42 - down)
     data = [[Paragraph(h, cellb) for h in ("Q", "Answer", "Working", "Skill checked")]]
     for i, q in enumerate(qs):
         name, std, _ = skill_of(q)
@@ -942,7 +958,7 @@ def answers_page(c, code, qs, spec):
         ("LEFTPADDING", (0, 0), (-1, -1), 5),
     ]))
     _, th = t.wrap(avail, H)
-    t.drawOn(c, M, H - M - 58 - th)
+    t.drawOn(c, M, H - M - 58 - down - th)
     c.setFillColor(GREY); c.setFont("Helvetica", 8.5)
     c.drawRightString(W - M, M - 2, f"Test {code} · {spec['fingerprint']}  ·  Answer key")
 

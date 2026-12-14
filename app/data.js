@@ -90,6 +90,15 @@ export async function sheetSummaries(sb) {
   return data;
 }
 
+// Sheets not marked yet, newest first: to choose from when a sheet's QR cannot be read.
+export async function unmarkedSheets(sb) {
+  const { data, error } = await sb.from("sheets")
+    .select("id, letter, qr_payload, made_at, children(nickname), papers(id, status)")
+    .order("made_at", { ascending: false });
+  if (error) throw new Error(friendly(error));
+  return data.filter((s) => !s.papers.some((p) => p.status === "marked" || p.status === "to_confirm"));
+}
+
 // One sheet as saved, to print it again: its QR, layout and questions in order.
 export async function sheetToReprint(sb, id) {
   const { data, error } = await sb.from("sheets").select("letter, qr_payload, spec, questions(number, body)").eq("id", id).single();

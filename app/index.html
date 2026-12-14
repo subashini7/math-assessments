@@ -85,6 +85,12 @@
       </div>
       <button id="shutter" class="primary wide" disabled>Take photo</button>
       <p id="camera-msg" class="msg" role="status"></p>
+      <details id="no-qr" class="no-qr">
+        <summary>QR code torn, folded or written on?</summary>
+        <p class="quiet small">Choose the sheet instead. Its letter and code are printed at the bottom of the page,
+          for example “Test L · 3db29020”. Then hold the phone so the page is upright, QR code at the top right.</p>
+        <select id="no-qr-sheet" aria-label="The sheet in the photo"><option value="">Choose the sheet…</option></select>
+      </details>
     </section>
 
     <!-- The crops of the photo just taken, before they are sent -->

@@ -1159,3 +1159,19 @@ def tape_2step(r):
     return ask("The tape diagram shows equal parts. What is x?", x, f"{t} ÷ {k} = {x + c}, then take away {c}",
                wrong={x + c: f"Found x + {c}, not x", **({(t - c) // k: f"Took away {c} before sharing"} if (t - c) % k == 0 else {})},
                figure={"kind": "tape", "bars": [[{"label": f"x + {c}", "w": 1} for _ in range(k)]], "total": str(t)})
+
+
+@template("7.RP.A.3", "fda5f0", "Percent increase and decrease")
+def pct_change(r):
+    p = r.choice([10, 20, 25, 30, 40, 50, 75]); P = 20 * r.randint(2, 15); up = r.random() < .5 or p == 75
+    n = P * (100 + p) // 100 if up else P * (100 - p) // 100
+    if r.random() < .5:
+        thing = r.choice(["bike", "game", "jacket", "lamp"])
+        return ask(f"A ${P} {thing} {f'goes up in price by {p}%' if up else f'is on sale for {p}% off'}. What is the new price, in dollars?",
+                   n, f"{P} × {d_(F(100 + p if up else 100 - p, 100))}", wrong={P * p // 100: "Gave the change, not the new price", (P + p if up else P - p): "Took the percent as dollars"})
+    what = r.choice([("A team scored", "points"), ("A school had", "students"), ("A farm grew", "pumpkins")])
+    wrong = {abs(n - P): "Gave the change, not the percent"}
+    if 100 * abs(n - P) % n == 0 and 100 * abs(n - P) // n != p:
+        wrong[100 * abs(n - P) // n] = "Divided by the new number, not the old one"
+    return ask(f"{what[0]} {P} {what[1]} last year and {n} this year. By what percent did it go {'up' if up else 'down'}?", p, f"{abs(n - P)} ÷ {P}",
+               accept=[f"{p}%"], wrong=wrong)

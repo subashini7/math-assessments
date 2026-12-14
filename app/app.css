@@ -200,6 +200,11 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
 .skill-lists { margin-top: 16px; }
 .skill-lists summary { cursor: pointer; font-weight: 650; padding: 8px 0; }
 
+/* Choosing the sheet by hand when its QR cannot be read */
+.no-qr { margin: 12px 0 0; }
+.no-qr summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: 0.92rem; padding: 6px 0; }
+.no-qr p { margin: 4px 0 8px; }
+
 /* The sections a grade-5 class has covered */
 .sections { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px 12px; margin: 4px 0 12px; min-width: 0; }
 .sections legend { font-size: 0.9rem; font-weight: 600; padding: 0 4px; }

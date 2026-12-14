@@ -1308,3 +1308,14 @@ def two_units(r):
 @template("5.MD.A.1", "0c81b7", "A measure in the larger unit and what is left")
 def two_units_back(r):
     return _two_units(r, True)
+
+
+@template("5.NBT.B.7", "425dce 445dd0", "The best estimate of a decimal sum or difference")
+def estimate_dec_addsub(r):
+    # Each number is within 0.13 of a whole number, so rounding both gives the nearest whole answer
+    x, y = r.randint(4, 19), r.randint(2, 9)
+    a = D(x) + D(r.choice([-12, -8, -3, 4, 9, 13])) / 100; b = D(y) + D(r.choice([-11, -6, 2, 7, 12])) / 100
+    add = r.random() < .5 or x - y < 2
+    best, sign = (x + y, "+") if add else (x - y, "–")
+    return choose(r, f"Which is the best estimate of {nb(f'{a} {sign} {b}')}?", str(best),
+                  {str(best + 1): "Rounded a number the wrong way", str(best - 1): "Rounded a number the wrong way"}, f"About {x} {sign} {y}")

@@ -825,3 +825,51 @@ def tf_props(r):
         return true_false(f"{a} × ({b} + {c}) = {a} × {b} + {c}", False, f"{a} × ({b} + {c}) is {a * (b + c)}; the other side is {a * b + c}",
                           "Multiplied only the first number in the brackets")
     return true_false(f"{a} × {b} = {a} + {b}", a * b == a + b, f"{a} × {b} is {a * b}; {a} + {b} is {a + b}", "Mixed up adding and multiplying")
+
+
+# ---- Times 11 and 12, adding and taking away nearly a hundred, and bar models
+@template("3.OA.C.7", "dd8b4c", "Times 11 and 12")
+def times_11_12(r):
+    a = r.choice([11, 12]); b = r.randint(2, 9 if a == 11 else 8)
+    s = f"{a} × {b}" if r.random() < .5 else f"{b} × {a}"
+    return ask(f"Work out {nb(s)}", a * b, f"10 × {b} + {a - 10} × {b} = {10 * b} + {(a - 10) * b}",
+               wrong={10 * b: "Multiplied by 10 only", a * b - b: "One group too few", a * b + b: "One group too many"})
+
+
+@template("3.NBT.A.2", "f77314", "Add nearly a hundred")
+def add_near_hundred(r):
+    a = r.randint(120, 780); k = r.choice([1, 2, 3]); h = r.choice([100, 200]) - k
+    return ask(f"Work out {nb(f'{a} + {h}')} by adding {h + k}, then taking away {k}.", a + h, f"{a} + {h + k} = {a + h + k}, then – {k}",
+               wrong={a + h + k: f"Added {h + k} and did not take away {k}", a + h + 2 * k: f"Added {k} instead of taking it away"})
+
+
+@template("3.NBT.A.2", "18fca5", "Take away nearly a hundred")
+def sub_near_hundred(r):
+    k = r.choice([1, 2, 3]); h = r.choice([100, 200]) - k; a = r.randint(h + 120, 990)
+    return ask(f"Work out {nb(f'{a} – {h}')} by taking away {h + k}, then adding {k}.", a - h, f"{a} – {h + k} = {a - h - k}, then + {k}",
+               wrong={a - h - k: f"Took away {h + k} and did not add {k} back", a - h - 2 * k: f"Took away {k} too"})
+
+
+@template("3.OA.A.3", "2b280d fc8751", "A bar model of equal groups")
+def tape_times(r):
+    n = r.randint(3, 7); each = r.randint(3, 9); g, t = r.choice(BAGS)
+    return ask(f"There are {n} {g} with {each} {t} in each. How many {t} are there?", n * each, f"{n} × {each}",
+               wrong={n + each: "Added the two numbers", **times_wrong(n, each)},
+               figure={"kind": "tape", "bars": [[{"label": str(each), "w": 1} for _ in range(n)]], "total": "?"})
+
+
+@template("3.OA.A.3", "754f84 076bb9", "A bar model of sharing")
+def tape_share(r):
+    n = r.randint(3, 7); each = r.randint(3, 9); g, t = r.choice(BAGS)
+    return ask(f"{n * each} {t} are put equally into {n} {g}. How many {t} are in each?", each, f"{n * each} ÷ {n}",
+               wrong=over_wrong(n * each, n),
+               figure={"kind": "tape", "bars": [[{"label": "?" if i == 0 else "", "w": 1} for i in range(n)]], "total": str(n * each)})
+
+
+@template("3.NBT.A.2", "18fca5", "A bar model that compares")
+def tape_compare3(r):
+    who, other = r.sample([k for k in KIDS if len(k) <= 4], 2); t = r.choice(["stamps", "stickers", "points", "beads"])
+    b = r.randint(120, 480); d = r.randint(105, 400); a = b + d
+    return ask(f"{who} has {a} {t}. {other} has {b}. How many more {t} does {who} have?", d, f"{a} – {b}",
+               wrong={a + b: "Added the two numbers", **sub_wrong(a, b)},
+               figure={"kind": "tape", "names": [who, other], "bars": [[{"label": str(a), "w": a}], [{"label": str(b), "w": b}, {"label": "?", "w": d, "dashed": True}]]})

@@ -1410,3 +1410,19 @@ def which_histogram(r):
     moved = sorted([v for v in xs if v != first] + [10 * j + r.randint(0, 9)])
     fig = {"kind": "histogram", "edges": [0, 10, 20, 30], "counts": counts, "step": 1, "caption": "values"}
     return choose(r, "Which data set is shown in the histogram?", _show(xs), {_show(moved): "Put a value in the wrong bar"}, "", figure=fig)
+
+
+@template("6.RP.A.3.b", "29e60e", "Average speed over a whole trip")
+def average_speed(r):
+    hrs = lambda t: f"{t} hour{'s' if t > 1 else ''}"
+    while True:
+        t1, t2 = r.sample([1, 2, 3], 2); v1, v2 = r.sample([20, 30, 40, 45, 50, 60], 2)
+        d, t = v1 * t1 + v2 * t2, t1 + t2
+        if d % t == 0 and d // t not in (v1, v2):
+            break
+    avg, what = d // t, r.choice(["A bus", "A car", "A train", "A truck"])
+    wrong = {d: "Gave the whole distance, not the speed"}
+    if (v1 + v2) % 2 == 0 and (v1 + v2) // 2 != avg:
+        wrong[(v1 + v2) // 2] = "Took the mean of the two speeds"
+    return ask(f"{what} goes {v1 * t1} miles in {hrs(t1)}, then {v2 * t2} miles in {hrs(t2)}. What is its average speed for the whole trip, in miles an hour?",
+               avg, f"{d} miles ÷ {t} hours", wrong=wrong)

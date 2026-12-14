@@ -143,6 +143,26 @@ def sheet_pdf(letter, questions, nickname, side):
     return {"qr_payload": spec["qr_payload"], "pdf": base64.b64encode(pdf).decode()}
 
 
+def _qr_position(img):
+    """(centre in pixels, found) of a QR that cannot be read. OpenCV often finds its
+    three corner squares when the code itself is too damaged to decode (a fold
+    across sheet L did that), and that position is as good as a decoded one for
+    straightening the page. Not found: the top right of an upright photo, where the
+    QR is printed; then the cropper insists on finding all ten answer boxes."""
+    import cv2
+    h, w = img.shape[:2]
+    s = min(1.0, 1000 / max(h, w))
+    small = cv2.resize(img, None, fx=s, fy=s, interpolation=cv2.INTER_AREA) if s < 1 else img
+    try:
+        ok, pts = cv2.QRCodeDetector().detect(small)
+    except (AttributeError, cv2.error):
+        ok, pts = False, None
+    if ok and pts is not None:
+        c = pts.reshape(-1, 2).mean(0) / s
+        return [float(c[0]), float(c[1])], True
+    return [w * 0.88, h * 0.08], False
+
+
 def crop_photo(pixels, width, height, spec, payload, centre):
     """Crop a photo of the sheet `spec`, taken by the phone, as the step 4 page does:
     RGBA pixels, and the QR the page read (payload, centre in pixels). Returns the
@@ -153,8 +173,13 @@ def crop_photo(pixels, width, height, spec, payload, centre):
     img = cv2.cvtColor(np.frombuffer(pixels, np.uint8).reshape(height, width, 4), cv2.COLOR_RGBA2BGR)
     if spec.get("qr_payload") != payload:
         return {"ok": False, "reason": "This photo is of a different sheet. Take it again."}
+    decoded = True
+    if centre is None:
+        # The sheet was chosen by hand because its QR could not be read (torn, folded
+        # or written on). Where the QR is still tells which way up the page is.
+        centre, decoded = _qr_position(img)
     try:
-        got = core.crop(img, spec, centre)
+        got = core.crop(img, spec, centre, decoded)
     except core.CannotCrop as e:
         # The parent gets what to do; what the cropper saw goes in "detail", for whoever
         # looks at a saved photo of it later

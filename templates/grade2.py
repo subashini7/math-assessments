@@ -164,7 +164,7 @@ def _length_story(r, op):
     u, thing = r.choice(["cm", "inches", "feet", "meters"]), r.choice(["ribbon", "rope", "string", "path"])
     if op == "+":
         a = r.randint(15, 69); b = r.randint(12, 99 - a)
-        return a, b, a + b, f"A {thing} is {a} {u} long. Another is {b} {u} long. How many {u} long are they end to end?"
+        return a, b, a + b, f"A {thing} is {a} {u} long. Another is {b} {u} long. If you lay them in a line, one after the other, how many {u} long are they together?"
     a = r.randint(31, 99); b = r.randint(11, a - 5)
     return a, b, a - b, f"A {thing} is {a} {u} long. {r.choice(KIDS)} {'walks' if thing == 'path' else 'cuts off'} {b} {u} of it. How many {u} are left?"
 
@@ -813,3 +813,98 @@ def picture_graph(r):
     return ask(f"{intro} How many {names[i][1]} were seen?", ns[i], "Count the pictures in that row",
                wrong={ns[i] - 1: "Missed one", ns[i] + 1: "Counted one twice"}, figure=fig)
 
+
+# ---- Exchanging coins, and which coins make an amount
+_COIN = {1: ("penny", "pennies"), 5: ("nickel", "nickels"), 10: ("dime", "dimes"), 25: ("quarter", "quarters")}
+
+
+@template("2.MD.C.8", "7784a8", "Exchange a coin for smaller coins")
+def coin_exchange(r):
+    big, small = r.choice([(10, 1), (10, 5), (25, 5), (25, 1), (5, 1)])
+    k = r.choice([1, 1, 2]) if big != 25 or small != 1 else 1
+    n = k * big // small
+    many = f"{k} {_COIN[big][1] if k > 1 else _COIN[big][0]}"
+    return ask(f"{many.capitalize()} {'are' if k > 1 else 'is'} worth the same as how many {_COIN[small][1]}?", n,
+               f"{k * big}¢ ÷ {small}¢", wrong={k * big: "Gave the cents, not the number of coins"} if small != 1 else {})
+
+
+def _coins_text(coins):
+    parts = []
+    for c in (25, 10, 5, 1):
+        k = coins.count(c)
+        if k:
+            parts.append(f"{k} {_COIN[c][1] if k > 1 else _COIN[c][0]}")
+    return parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
+
+
+@template("2.MD.C.8", "7784a8", "Which coins make the amount")
+def coins_make(r):
+    while True:
+        coins = sorted(r.choices([25, 10, 5, 1], k=r.randint(2, 4)), reverse=True)
+        total = sum(coins)
+        if 10 <= total <= 75 and len(set(coins)) >= 2:
+            break
+    # Wrong sets: a dime read as a nickel, and one coin too many
+    swap = [5 if c == 10 else 10 if c == 5 else c for c in coins]
+    extra = sorted(coins + [r.choice([1, 5, 10])], reverse=True)
+    others = {}
+    for w, why in ((swap, "Mixed up the values of dimes and nickels"), (extra, "Did not check the total")):
+        if sum(w) != total and _coins_text(w) not in others and _coins_text(w) != _coins_text(coins):
+            others[_coins_text(w)] = why
+    return choose(r, f"Which coins make {total}¢?", _coins_text(coins), others, " + ".join(map(str, coins)) + f" = {total}")
+
+
+
+# ---- Dollar bills, and comparing two amounts of money
+_BILL = {1: "$1 bill", 5: "$5 bill", 10: "$10 bill", 20: "$20 bill"}
+
+
+def _bills_text(bills):
+    parts = []
+    for b in (20, 10, 5, 1):
+        k = bills.count(b)
+        if k:
+            parts.append(f"a {_BILL[b]}" if k == 1 else f"{['two', 'three', 'four'][k - 2]} {_BILL[b]}s")
+    return parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
+
+
+def _some_bills(r, top):
+    while True:
+        bills = sorted(r.choices([20, 10, 5, 1], k=r.randint(2, 4)), reverse=True)
+        if len(set(bills)) >= 2 and sum(bills) <= top:
+            return bills
+
+
+@template("2.MD.C.8", "329aa8", "Add dollar bills")
+def bills_add(r):
+    who = r.choice(KIDS); bills = _some_bills(r, 60); v = sum(bills)
+    return ask(f"{who} has {_bills_text(bills)}. How much money is that?", f"${v}", " + ".join(f"${b}" for b in bills), unit="$", need_unit=True,
+               accept=[f"{v} dollars", f"${v}.00"],
+               wrong={f"${len(bills)}": "Counted the bills, not their value", f"${v - bills[-1]}": "Left out a bill"})
+
+
+@template("2.MD.C.8", "55158b", "How much more money")
+def money_more(r):
+    who, other = r.sample(KIDS, 2)
+    if r.random() < .5:
+        a, b = sorted(r.sample([_some_bills(r, 60) for _ in range(4)], 2), key=sum, reverse=True)
+        if sum(a) == sum(b):
+            a = a + [1]
+        sa, sb, unit, ta, tb = sum(a), sum(b), "$", _bills_text(a), _bills_text(b)
+        fmt = lambda v: f"${v}"
+        accept = [f"{sa - sb} dollars"]
+    else:
+        def coins():
+            while True:
+                cs = sorted(r.choices([25, 10, 5, 1], k=r.randint(2, 4)), reverse=True)
+                if len(set(cs)) >= 2 and sum(cs) < 100:
+                    return cs
+        a, b = sorted((coins(), coins()), key=sum, reverse=True)
+        if sum(a) == sum(b):
+            a = sorted(a + [5], reverse=True)
+        sa, sb, unit, ta, tb = sum(a), sum(b), "¢", _coins_text(a), _coins_text(b)
+        fmt = lambda v: f"{v}¢"
+        accept = [f"{sa - sb} cents", f"${(sa - sb) / 100:.2f}"]
+    return ask(f"{who} has {ta}. {other} has {tb}. How much more money does {who} have?", fmt(sa - sb), f"{fmt(sa)} – {fmt(sb)}",
+               unit=unit, need_unit=True, accept=accept,
+               wrong={fmt(sa): f"Gave how much {who} has", fmt(sa + sb): "Added the two amounts"})

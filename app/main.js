@@ -469,6 +469,8 @@ for (const b of document.querySelectorAll(".back-to-children")) {
 
 // ------------------------------------------------------------ screen 3: the camera
 let stream = null, scanTimer = null, lastSeen = 0;
+let chosen = null;       // the sheet chosen by hand when its QR cannot be read
+let unmarked = [];
 const video = $("video"), scanCanvas = document.createElement("canvas");
 const scanCtx = scanCanvas.getContext("2d", { willReadFrequently: true });
 
@@ -478,6 +480,9 @@ $("photograph").addEventListener("click", async () => {
   show("camera-view");
   say($("camera-msg"), "");
   $("shutter").disabled = true;
+  chosen = null;
+  $("no-qr").open = false;
+  fillSheetChoice();
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: false,
       video: { facingMode: { ideal: "environment" }, width: { ideal: 4032 }, height: { ideal: 3024 } } });
@@ -490,6 +495,23 @@ $("photograph").addEventListener("click", async () => {
   await video.play().catch(() => {});
   live("", "Looking for the QR code…");
   scanTimer = setInterval(scan, 200);
+});
+
+// The sheets a damaged QR could belong to, labelled as their footer prints them
+async function fillSheetChoice() {
+  const pick = $("no-qr-sheet");
+  pick.replaceChildren(new Option("Choose the sheet…", ""));
+  try { unmarked = await data.unmarkedSheets(sb); } catch { unmarked = []; }
+  for (const s of unmarked) {
+    const code = (s.qr_payload.match(/[hv]=(\w+)$/) || [])[1] ?? "";
+    pick.append(new Option(`Test ${s.letter} · ${code} (${s.children?.nickname ?? ""})`, s.id));
+  }
+}
+
+$("no-qr-sheet").addEventListener("change", (e) => {
+  chosen = unmarked.find((s) => s.id === e.target.value) ?? null;
+  if (stream) $("shutter").disabled = !chosen && performance.now() - lastSeen > 900;
+  if (chosen) live("good", `Sheet ${chosen.letter} chosen: hold the page upright and take the photo`);
 });
 
 function stopCamera() {
@@ -514,9 +536,10 @@ function scan() {
     const tilted = SheetCheck.geometry(code, 1 / s).skew > SheetCheck.MAX_SKEW;
     live(tilted ? "warn" : "good", tilted ? `Sheet ${sheet.test}: hold the phone flatter` : `Sheet ${sheet.test}: ready`);
   } else if (performance.now() - lastSeen > 900) {
-    live("", code ? "That QR code is not a practice sheet" : "Looking for the QR code…");
+    live(chosen ? "good" : "", chosen ? `Sheet ${chosen.letter} chosen: hold the page upright and take the photo`
+      : code ? "That QR code is not a practice sheet" : "Looking for the QR code…");
   }
-  $("shutter").disabled = performance.now() - lastSeen > 900;
+  $("shutter").disabled = !chosen && performance.now() - lastSeen > 900;
 }
 
 let taken = null;        // { sheet, crops: {name: b64}, quality }
@@ -542,8 +565,14 @@ $("shutter").addEventListener("click", async () => {
   const d = sctx.getImageData(0, 0, small.width, small.height);
   const code = jsQR(d.data, d.width, d.height, { inversionAttempts: "attemptBoth" });
   if (!code || !SheetCheck.parsePayload(code.data)) {
+    if (chosen) {
+      // Read the sheet chosen by hand; the cropper finds where its QR is
+      stopCamera();
+      return checkPhoto(chosen.qr_payload, null, frame);
+    }
     $("shutter").disabled = false;
-    return say($("camera-msg"), "The QR code could not be read in that photo. Hold still and try again.");
+    return say($("camera-msg"), "The QR code could not be read in that photo. Hold still and try again, " +
+      "or if the code is torn, folded or written on, choose the sheet below.");
   }
   const L = code.location, pts = [L.topLeftCorner, L.topRightCorner, L.bottomRightCorner, L.bottomLeftCorner];
   const centre = [pts.reduce((a, p) => a + p.x, 0) / 4 / s2, pts.reduce((a, p) => a + p.y, 0) / 4 / s2];

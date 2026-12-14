@@ -603,3 +603,38 @@ def fact_family(r):
     take, left = (b, a) if r.random() < .5 else (a, b)
     return ask(f"{a} + {b} = {a + b}. So {a + b} – {take} = __", left, f"{a}, {b} and {a + b} are a fact family",
                wrong={take: "Gave the number taken away", a + b: "Gave the whole", a + b + take: "Added"}, figure=fig)
+
+
+# ---- Ordering three numbers, two more or less, equal groups
+@template("1.NBT.B.3", "b2b488", "Order three numbers")
+def order_three(r):
+    top = r.choice([20, 40, 99])
+    while True:
+        lo = 11 if top == 20 else 12
+        v = r.sample(range(lo, top + 1), 3)
+        if max(v) - min(v) <= (9 if top == 20 else 30):
+            break
+    least_first = r.random() < .5
+    mid = sorted(v)[1]
+    return ask(f"Put {', '.join(map(str, v))} in order from {'least to greatest' if least_first else 'greatest to least'}. "
+               f"Which number is in the middle?", mid, f"In order: {', '.join(map(str, sorted(v, reverse=not least_first)))}",
+               wrong={v[1]: "Gave the middle number as written, not in order"} if v[1] != mid else {})
+
+
+@template("1.OA.C.5", "60239d 1f109a", "Two more or two less")
+def two_more_less(r):
+    more = r.random() < .5
+    n = r.randint(3, 18)
+    ans = n + 2 if more else n - 2
+    return ask(f"What is 2 {'more' if more else 'less'} than {n}?", ans, f"Count {'on' if more else 'back'} 2 from {n}",
+               wrong={n + (1 if more else -1): f"Counted {'on' if more else 'back'} only 1", n - 2 if more else n + 2: f"Counted {'back' if more else 'on'} instead"})
+
+
+@template("1.OA.A.2", "686ee7 04b586", "Add equal groups")
+def equal_groups(r):
+    n = r.randint(2, 6)
+    thing, holder, shape, where = r.choice([("apples", "plates", "circle", "on"), ("stars", "boxes", "star", "in"), ("blocks", "bags", "square", "in")])
+    fig = {"kind": "objects", "groups": [{"n": n, "shape": shape, "arrange": "scatter"} for _ in range(3)]}
+    return ask(f"There are 3 {holder} with {n} {thing} {where} each. How many {thing} in all? {nb(f'{n} + {n} + {n} = __')}", 3 * n,
+               f"Add the same number 3 times", wrong={2 * n: "Added only 2 groups", n + 3: "Added the number of groups"}, figure=fig)
+

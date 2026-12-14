@@ -56,6 +56,8 @@ def _strip_unit(s):
         return s[:-1].strip(), "¢"
     if re.search(r"\d\s*cents?$", s):                  # "45 cents", written out
         return re.sub(r"\s*cents?$", "", s), "¢"
+    if re.search(r"\d\s*dollars?$", s):                # "22 dollars", written out
+        return re.sub(r"\s*dollars?$", "", s), "$"
     flat = s.replace(" ", "")
     for pat, name in UNITS:
         m = re.search(pat + r"$", flat)
