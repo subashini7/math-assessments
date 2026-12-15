@@ -10,7 +10,7 @@ and bring back skills already answered right on a spaced schedule.
     python3 skills.py --student Maya --plan            # what the next sheet should ask
     python3 skills.py --student Maya --plan --grade 3  # a sheet from one grade only
 """
-import argparse, json, sys
+import argparse, json, re, sys
 from collections import defaultdict
 from pathlib import Path
 
@@ -41,12 +41,26 @@ def load_papers(who=None):
     folder = (who or students.current()).papers
     if not folder.exists():
         return []
-    out = []
+    out, specs = [], {}
     for f in sorted(folder.glob("*.json")):
         try:
-            out.append(json.loads(f.read_text()))
+            p = json.loads(f.read_text())
         except json.JSONDecodeError:
             print(f"  skipping unreadable {f.name}")
+            continue
+        # The working and kind of each question, from its sheet, where the sheet has them
+        tests = folder.parent.parent / "tests"
+        if p.get("spec") and p["spec"] not in specs:
+            try:
+                specs[p["spec"]] = {q["id"]: q for q in json.loads((tests / p["spec"]).read_text())["questions"]}
+            except (OSError, json.JSONDecodeError, KeyError):
+                specs[p["spec"]] = {}
+        for q in p.get("questions", []):
+            sq = specs.get(p.get("spec"), {}).get(q.get("id"), {})
+            for k in ("working", "name"):
+                if sq.get(k) and not q.get(k):
+                    q[k] = sq[k]
+        out.append(p)
     return out
 
 
@@ -197,6 +211,9 @@ def record(papers, again=None):
                     r["diagnoses"].append(q["diagnosis"])
                 if cause_of(q):
                     r["causes"][cause_of(q)] += 1
+                else:
+                    # What a wrong method showed, to choose which foundations to check
+                    r.setdefault("misses", []).append({k: q.get(k) or "" for k in ("diagnosis", "working", "name", "text")})
             # Whether the method was right. With only the unit wrong it was. A slip
             # says nothing either way.
             if q.get("right") is not None and cause_of(q) != "slip":
@@ -279,6 +296,47 @@ def main_cause(r):
     """"units" or "slip" if at least half of the misses were that, otherwise None."""
     cause, n = max(r.get("causes", {"": 0}).items(), key=lambda kv: kv[1])
     return cause if n and 2 * n >= r["wrong"] else None
+
+
+# At most this many foundation checks for one failing skill. All of them (five for
+# 4.NBT.B.5) once filled half a grade 5 sheet with grade 3 questions.
+FOUNDATION_CHECKS = 2
+
+# What a miss shows, and which foundations that points at. The first pattern is
+# looked for in the miss: its diagnosis, its working and the kind of question. The
+# second in the start of a foundation's description, before its examples and
+# "using ..." strategies, which mention properties of operations for nearly all.
+FOUNDATION_SIGNS = {
+    "splitting a number into parts": (
+        r"\bparts?\b|split|break|distribut|bracket|parenthes|\bnear\b|\d is \d+ [+–-] \d", r"properties of operations|distributive"),
+    "multiplying by a multiple of ten": (
+        r"\b[1-9] × [1-9]0+\b|\b[1-9]0+ × [1-9]\b|multiples? of (ten|10)\b", r"multiples of 10|powers of 10"),
+    "place value": (r"\bplaces?\b|digit|zeros?\b|decimal point|ten times|column|lined? up", r"\bplace\b|ten times|a digit in"),
+    "times facts": (r"\bfacts?\b|times table|\b[2-9] × [2-9]\b", r"from memory|within 100\b"),
+    "carrying and borrowing": (r"carr(y|ied)|borrow|regroup|across the zero", r"add and subtract"),
+}
+
+
+def _head(description):
+    return re.split(r"\s+using\s|\s\(|\*|\.\s|\.$", description or "")[0].lower()
+
+
+def rank_foundations(misses, candidates):
+    """`candidates` (foundation standards) most relevant first, each with the signs that
+    point at it. The diagnosis and the working (the step the question turns on) count
+    twice what the question's kind and text do. Ties keep the given order."""
+    scored = []
+    for i, code in enumerate(candidates):
+        head, score, signs = _head(prereq.describe(code)), 0, []
+        for sign, (in_miss, in_foundation) in FOUNDATION_SIGNS.items():
+            if not re.search(in_foundation, head):
+                continue
+            hit = sum(max([2 * bool(re.search(in_miss, m.get(k) or "", re.I)) for k in ("diagnosis", "working")]
+                          + [bool(re.search(in_miss, m.get(k) or "", re.I)) for k in ("name", "text")]) for m in misses)
+            if hit:
+                score += hit; signs.append(sign)
+        scored.append((-score, i, code, signs))
+    return [(code, signs) for _, _, code, signs in sorted(scored)]
 
 
 SYLLABUS = HERE / "cache" / "syllabus.json"
@@ -561,12 +619,18 @@ def plan_tests(rec, comp=None, base_grade=None, n=10, quota=None, coverage_grade
                     + ": more practice", "failure-practice", g)
         elif st == "weak":
             try:
-                for p in prereq.prerequisites(code)[0]:
-                    if not mastered(p) and one_step_back(code, p):
-                        add(p, f"the method for {code} has failed twice and rests on this", "failure-prereq",
-                            level_of(p))
+                cands = [p for p in prereq.prerequisites(code)[0] if not mastered(p) and one_step_back(code, p)]
             except RuntimeError:
-                pass
+                cands = []
+            # The foundations the misses point at, at most FOUNDATION_CHECKS of them
+            got = 0
+            for p, signs in rank_foundations(rec[code].get("misses", []), cands):
+                if got >= FOUNDATION_CHECKS:
+                    break
+                before = len(picks)
+                add(p, f"the method for {code} has failed twice and rests on this"
+                    + (f"; the mistakes point at {' and '.join(signs)}" if signs else ""), "failure-prereq", level_of(p))
+                got += len(picks) > before
 
     # 2. COVERAGE. First what is marked to be asked again in a new way, in the order
     # it is listed. Then the base grade, before anything above it.

@@ -34,17 +34,21 @@ def papers_from_db(sheets, papers, answers):
             continue
         marks = by_paper.get(p["id"], {})
         qs = []
+        # The saved question bodies carry the working and the kind of question, which
+        # the spec leaves out; the planner reads a miss's working to choose checks
+        bodies = {b.get("number"): b.get("body") or {} for b in sheet.get("questions") or []}
         for q in sheet["spec"].get("questions", []):
             a = marks.get(q["number"])
             if a is None:
                 continue
+            q = {**{k: v for k, v in bodies.get(q["number"], {}).items() if k in ("working", "name")}, **q}
             held = not a.get("sure", True) and a.get("confirmed_reading") is None
             voided = bool(a.get("voided"))
             qs.append({
                 "id": q["id"], "number": q["number"], "text": q.get("text"),
                 "standard": q["standard"], "skill": q.get("skill"),
                 "learning_component_ids": q.get("learning_component_ids") or [],
-                **{k: q[k] for k in ("template", "reason", "why") if q.get(k)},
+                **{k: q[k] for k in ("template", "reason", "why", "working", "name") if q.get(k)},
                 "reading": a.get("confirmed_reading") or a.get("reading"),
                 "expected": q.get("answer"),
                 "right": None if (held or voided) else a.get("right"),

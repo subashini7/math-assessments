@@ -140,6 +140,25 @@ def test_new_questions_only_from_sections_covered():
     assert core.plan([], "4", 1, covered=["5.G.A"])["picks"] == core.plan([], "4", 1)["picks"]
 
 
+def test_two_foundation_checks_chosen_by_the_mistakes():
+    def miss(day, working, name, diagnosis=None):
+        return {"date": f"2026-01-{day:02}", "paper": str(day), "questions": [
+            {"standard": "4.NBT.B.5", "right": False, "confirmed": True, "working": working, "name": name,
+             "diagnosis": diagnosis, "diagnosis_source": "spec" if diagnosis else None}]}
+    r = skills.record([miss(1, "299 is 300 – 1, and 7 × 1 = 7", "Multiply a number near a hundred",
+                            "Changed it by the small part only once"),
+                       miss(2, "3 × 60", "Multiply by breaking up the places"),
+                       miss(3, "6 × 20", "Multiply by breaking up the places")])
+    picks = skills.plan_tests(r, {}, base_grade="5", n=10)["picks"]
+    checks = [p["standard"] for p in picks if p["reason"] == "failure-prereq"]
+    # Five foundations are not mastered; the two the working points at are asked
+    assert checks == ["3.NBT.A.3", "3.OA.B.5"], checks
+    # With nothing to go on, still only two
+    r = skills.record([miss(1, "", ""), miss(2, "", "")])
+    picks = skills.plan_tests(r, {}, base_grade="5", n=10)["picks"]
+    assert len([p for p in picks if p["reason"] == "failure-prereq"]) == 2
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
