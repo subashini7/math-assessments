@@ -1319,3 +1319,108 @@ def estimate_dec_addsub(r):
     best, sign = (x + y, "+") if add else (x - y, "–")
     return choose(r, f"Which is the best estimate of {nb(f'{a} {sign} {b}')}?", str(best),
                   {str(best + 1): "Rounded a number the wrong way", str(best - 1): "Rounded a number the wrong way"}, f"About {x} {sign} {y}")
+
+
+# ---- Kinds of question from Math in Focus grade 5 (written here)
+def _remainder_fracs(r):
+    a = r.choice([2, 3, 4, 5]); first = F(1, a) if r.random() < .6 else F(r.randint(1, a - 1), a)
+    q = r.choice([3, 4, 5, 6]); second = F(r.randint(1, q - 1), q)
+    return first, second
+
+
+@template("5.NF.B.6", "354638", "A fraction of what is left")
+def frac_remainder(r):
+    f1, f2 = _remainder_fracs(r); who = r.choice(KIDS); rest = 1 - f1; k = r.randrange(5)
+    if k == 0:
+        return ask(f"{who} saves {frac(f1)} of the money earned at a summer job and spends {frac(f2)} of what is left on a bike. What fraction of the money goes on the bike?",
+                   frac(rest * f2), f"{frac(rest)} is left. {frac(f2)} × {frac(rest)}",
+                   wrong={frac(f2): f"Took {frac(f2)} of all the money, not of what was left", frac(f1 * f2): f"Took {frac(f2)} of the part saved"})
+    if k == 1:
+        return ask(f"{who} picks some strawberries, uses {frac(f1)} of them for jam and gives {frac(f2)} of the rest to a neighbor. What fraction of the strawberries is left?",
+                   frac(rest * (1 - f2)), f"{frac(rest)} × {frac(1 - f2)}",
+                   wrong={**({frac(1 - f1 - f2): f"Took {frac(f2)} of all of them, not of the rest"} if f1 + f2 < 1 else {}),
+                          frac(rest * f2): "Gave the part given away, not the part left", frac(rest): "Took away only the jam"})
+    n = f1.denominator * f2.denominator * r.randint(2, 6) * (2 if k == 4 else 1); left = n * rest * (1 - f2)
+    if k == 2:
+        return ask(f"{who} has {n} stamps, gives {frac(f1)} of them to a cousin and then {frac(f2)} of the rest to a sister. How many stamps are left?", left,
+                   f"{n} × {frac(rest)} = {n * rest}, then × {frac(1 - f2)}",
+                   wrong={**({mixed(n * (1 - f1 - f2)): f"Took {frac(f2)} of all the stamps, not of the rest"} if f1 + f2 < 1 else {}),
+                          n * rest * f2: "Gave the number given to the sister", n * rest: "Took away only the cousin's share"})
+    if k == 3:
+        return ask(f"{who} gives {frac(f1)} of a stamp collection to a cousin and then {frac(f2)} of the rest to a sister. {left} stamps are left. How many stamps were there at first?", n,
+                   f"{frac(rest * (1 - f2))} of them is {left}", wrong={mixed(left / (1 - f2)): "Undid only the second step", mixed(left / (1 - f1)): "Undid only the first step",
+                                                                         **({mixed(left / (1 - f1 - f2)): f"Took {frac(f2)} of all the stamps, not of the rest"} if f1 + f2 < 1 else {})})
+    t = F(r.randint(1, 4), r.choice([2, 3, 5])) + r.choice([0, 1]); g = r.randint(2, 4)
+    while (t * (1 - f1) / g).denominator > 40:
+        f1 = F(1, r.choice([2, 4]))
+    return ask(f"{who} makes {mixed(t)} gallons of lemonade, pours {frac(f1)} of it into a jug and shares the rest equally among {g} glasses. How many gallons are in each glass?",
+               mixed(t * (1 - f1) / g), f"{mixed(t)} × {frac(1 - f1)} ÷ {g}",
+               wrong={mixed(t * f1 / g): "Shared the part in the jug", mixed(t * (1 - f1)): "Did not share among the glasses", mixed(t / g): "Left out the jug"})
+
+
+@template("5.NF.A.2", "4b7490 ed662f", "Two-step stories with fractions")
+def frac_two_step(r):
+    k = r.randrange(3)
+    if k == 0:
+        x, y = _unlike(r)
+        return ask(f"A bottle holds {frac(x)} liter of water. A pail holds {frac(y)} liter more than the bottle. How many liters do the two hold together?", mixed(2 * x + y),
+                   f"Pail: {frac(x)} + {frac(y)} = {mixed(x + y)}. Both: {frac(x)} + {mixed(x + y)}",
+                   wrong={mixed(x + y): "Found the pail and stopped", **({mixed(2 * x - y): "Took the pail as less than the bottle"} if 2 * x > y else {})})
+    if k == 1:
+        p, d = _unlike(r); t = 2 * p + d
+        return ask(f"A box and a parcel weigh {mixed(t)} kg together. The parcel weighs {frac(p)} kg. How much lighter is the parcel than the box?", mixed(d),
+                   f"Box: {mixed(t)} – {frac(p)} = {mixed(p + d)}. Then {mixed(p + d)} – {frac(p)}",
+                   wrong={mixed(p + d): "Found the box and stopped", mixed(t + p): "Added instead of subtracting"})
+    x, y = _unlike(r); a, b = 1 + x, 1 + y
+    return ask(f"A pole is cut into three pieces. The first is {mixed(a)} m long, the second is {mixed(b)} m, and the third is as long as the first two together. How long was the pole?",
+               mixed(2 * (a + b)), f"Third: {mixed(a)} + {mixed(b)} = {mixed(a + b)}. Pole: {mixed(a + b)} × 2",
+               wrong={mixed(a + b): "Found the third piece and stopped", mixed(2 * a + b): "Left out the second piece once"})
+
+
+@template("5.OA.B.3", "8a9af9", "Find the rule of a pattern")
+def pattern_rule(r):
+    k = r.randrange(4); m = r.randint(2, 4); d = r.randint(3, 15)
+    if k == 0:
+        s = r.randint(2, 30); seq = [s + d * i for i in range(5)]
+        right, others = f"Add {d}", {f"Subtract {d}": "Read the pattern backwards", f"Multiply by {d}": "Mixed up adding and multiplying"}
+    elif k == 1:
+        s = r.randint(60, 200); seq = [s - d * i for i in range(5)]
+        right, others = f"Subtract {d}", {f"Add {d}": "Read the pattern backwards", f"Divide by {d}": "Mixed up subtracting and dividing"}
+    elif k == 2:
+        s = r.randint(2, 6); seq = [s * m ** i for i in range(4)]
+        right, others = f"Multiply by {m}", {f"Add {seq[1] - seq[0]}": "Looked only at the first two numbers", f"Divide by {m}": "Read the pattern backwards"}
+    else:
+        s = r.randint(1, 3); seq = [s * m ** i for i in range(4)][::-1]
+        right, others = f"Divide by {m}", {f"Subtract {seq[0] - seq[1]}": "Looked only at the first two numbers", f"Multiply by {m}": "Read the pattern backwards"}
+    return choose(r, f"What is the rule? {nb(', '.join(map(str, seq)) + ', …')}", right, others, f"Each number from the one before: {seq[0]} to {seq[1]} to {seq[2]}")
+
+
+@template("5.OA.B.3", "3e8126", "Compare two patterns with a fraction")
+def compare_patterns_frac(r):
+    a, b = r.sample(range(2, 10), 2)
+    while gcd(a, b) > 1:
+        a, b = r.sample(range(2, 10), 2)
+    if r.random() < .5:
+        return ask(f"Pattern A starts at 0 and adds {a}. Pattern B starts at 0 and adds {b}. Each number in A is what fraction of the number in the same place in B?", mixed(F(a, b)), f"{a} ÷ {b}",
+                   wrong={mixed(F(b, a)): "Divided the wrong way round", abs(a - b): "Subtracted the rules instead of dividing"})
+    a, b, n = 25 * a, 25 * b, r.randint(3, 8)
+    return ask(f"Bottle A fills at {a} mL a second and bottle B at {b} mL a second. Both start empty. After {n} seconds, how many more milliliters are in the fuller bottle?", abs(a - b) * n,
+               f"{max(a, b) * n} – {min(a, b) * n}", wrong={abs(a - b): "Found the difference for one second", max(a, b) * n: "Gave the fuller bottle", (a + b) * n: "Added the bottles"})
+
+
+@template("5.MD.A.1", "783e04", "Liters and milliliters as cubic centimeters")
+def to_cubic_cm(r):
+    L, ml = r.randint(2, 15), r.choice([r.randint(5, 95), r.randint(105, 950)]); v = 1000 * L + ml
+    wrong = {big(1000 * L): "Left out the milliliters"}
+    if ml < 100:
+        wrong |= {f"{L}{ml}": "Did not put zeros before the milliliters", big(100 * L + ml): "Used 100 mL in a liter"}
+    return ask(f"1 L is 1,000 mL, and 1 mL is 1 cm³. Complete it. {nb(f'{L} L {ml} mL = __ cm³')}", big(v), f"{L} × 1,000 + {ml}", wrong=wrong)
+
+
+@template("5.MD.A.1", "0c81b7", "Cubic centimeters as liters")
+def from_cubic_cm(r):
+    L, ml = r.randint(2, 15), r.choice([r.randint(5, 95), r.randint(105, 950)]); v = 1000 * L + ml
+    wrong = {dec(D(v) / 100): "Divided by 100, not 1,000", big(v * 1000): "Multiplied instead of dividing"}
+    if ml < 100:
+        wrong[f"{L}.{ml}"] = "Did not put zeros before the milliliters"
+    return ask(f"1 cm³ holds 1 mL, and 1 L is 1,000 mL. How many liters is {big(v)} cm³? Write it as a decimal.", dec(D(v) / 1000), f"{big(v)} ÷ 1,000", wrong=wrong)

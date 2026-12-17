@@ -1426,3 +1426,130 @@ def average_speed(r):
         wrong[(v1 + v2) // 2] = "Took the mean of the two speeds"
     return ask(f"{what} goes {v1 * t1} miles in {hrs(t1)}, then {v2 * t2} miles in {hrs(t2)}. What is its average speed for the whole trip, in miles an hour?",
                avg, f"{d} miles ÷ {t} hours", wrong=wrong)
+
+
+# ---- Kinds of question from Math in Focus grade 5 (written here)
+def r3(*xs):
+    g = gcd(*xs)
+    return ":".join(str(x // g) for x in xs)
+
+
+def _three(r, most=9):
+    while True:
+        b = [r.randint(1, most) for _ in range(3)]
+        if gcd(*b) == 1 and len(set(b)) == 3:
+            return b
+
+
+@template("6.RP.A.1", "6e6acf", "A ratio of three numbers in simplest form")
+def ratio3_simplest(r):
+    b = _three(r); k = r.choice([4, 6, 8, 9, 10, 12])
+    p = min(x for x in range(2, k + 1) if k % x == 0); half = ":".join(str(x * k // p) for x in b)
+    if r.random() < .4 and b[2] in (2, 4, 6, 8):
+        b[2] *= 5                                                     # 10 to 40 hundred milliliters: 1 to 4 liters
+        if gcd(*b) > 1:
+            b[2] //= 5
+        else:
+            ml = [100 * x for x in b]
+            return ask(f"Punch is made from {ml[0]} mL of apple juice, {ml[1]} mL of grape juice and {ml[2] // 1000} L of water. Write the ratio of apple juice to grape juice to water in simplest form.",
+                       r3(*b), "Change liters to milliliters first", wrong={r3(ml[0], ml[1], ml[2] // 1000): "Did not change liters to milliliters", ":".join(map(str, ml)): "Did not simplify"})
+    n = [k * x for x in b]
+    if r.random() < .5:
+        return ask(f"Write {nb(':'.join(map(str, n)))} in simplest form.", r3(*n), f"Divide each by {k}", wrong={half: "Divided by a common factor, but not the greatest"} if p < k else {})
+    x, y, z = r.choice([("apple", "cherry", "peach"), ("red", "blue", "green"), ("oak", "pine", "maple")]); what = {"apple": "pies", "red": "balloons", "oak": "trees"}[x]
+    return ask(f"There are {n[0]} {x} {what}, {n[1]} {y} {what} and {n[2]} {z} {what}. Write the ratio of {x} to {y} to {z} {what} in simplest form.", r3(*n), f"Divide each by {k}",
+               wrong={**({half: "Divided by a common factor, but not the greatest"} if p < k else {}), r3(n[2], n[1], n[0]): "Wrote the ratio the wrong way round"})
+
+
+@template("6.RP.A.1", "ff2575", "Missing numbers in a ratio of three")
+def ratio3_missing(r):
+    b = _three(r, 7); k = r.randint(2, 6); n = [k * x for x in b]; i = r.choice([1, 2])
+    if r.random() < .5:
+        shown = [n[0]] + ["__" if j == i else n[j] for j in (1, 2)]
+        return ask(f"Write the missing number. {nb(':'.join(map(str, b)) + ' = ' + ':'.join(map(str, shown)))}", n[i], f"Multiply each by {k}",
+                   wrong={b[i] + n[0] - b[0]: "Added the same number to each", b[i]: "Kept the number the same"})
+    shown = [b[0]] + ["__" if j == i else b[j] for j in (1, 2)]
+    return ask(f"Write the missing number. {nb(':'.join(map(str, n)) + ' = ' + ':'.join(map(str, shown)))}", b[i], f"Divide each by {k}",
+               wrong={**({n[i] - n[0] + b[0]: "Took the same number from each"} if n[i] - n[0] + b[0] > 0 else {}), n[i]: "Kept the number the same"})
+
+
+@template("6.RP.A.1", "6e6acf", "A ratio after a change")
+def ratio_change(r):
+    k = r.randrange(3); g = r.randint(2, 6)
+    if k == 0:
+        a, b = _three(r)[:2]; red, green = a * g, b * g
+        return ask(f"A box holds {red + green} apples. {green} are green and the rest are red. Write the ratio of red apples to green apples in simplest form.", r3(red, green),
+                   f"{red + green} – {green} = {red} red", wrong={f"{red}:{green}": "Did not simplify", r3(green, red): "Wrote the ratio the wrong way round", r3(red, red + green): "Compared with all the apples"})
+    if k == 1:
+        a, b = _three(r)[:2]; used, left = 25 * a, 25 * b
+        return ask(f"{r.choice(KIDS)} uses {used} cm of ribbon to tie a present and has {left} cm left. Write the ratio of the ribbon used to the ribbon there was at first, in simplest form.",
+                   r3(used, used + left), f"At first: {used} + {left} = {used + left} cm", wrong={r3(used, left): "Compared with the ribbon left, not the ribbon at first", f"{used}:{used + left}": "Did not simplify"})
+    while True:
+        j, w, e = 50 * r.randint(2, 8), 50 * r.randint(2, 6), 50 * r.randint(1, 4)
+        if r3(j, w + e) != f"{j}:{w + e}" and r3(j, w) != r3(j, w + e):
+            break
+    return ask(f"{r.choice(KIDS)} mixes {j} mL of juice with {w} mL of water, then adds another {e} mL of water. Write the ratio of juice to water at the end, in simplest form.", r3(j, w + e),
+               f"Water: {w} + {e} = {w + e} mL", wrong={r3(j, w): "Left out the water added later", r3(j, e): "Used only the water added later", r3(w + e, j): "Wrote the ratio the wrong way round"})
+
+
+def _units(n):
+    return [{"label": "", "w": 1} for _ in range(n)]
+
+
+@template("6.RP.A.3", "5b9cd2", "Bar models with ratios")
+def ratio_bars(r):
+    k = r.randrange(4)
+    if k < 2:
+        a, b = r.sample(range(1, 8), 2)
+        while gcd(a, b) > 1:
+            a, b = r.sample(range(1, 8), 2)
+        u = r.choice([5, 10, 12, 15, 20, 25, 40, 50]); x, y = r.sample([n for n in KIDS if len(n) <= 4], 2)
+        fig = {"kind": "tape", "names": [x, y], "bars": [_units(a), _units(b)]}
+        if k == 0:
+            return ask(f"{x} and {y} run {(a + b) * u} m in all. The ratio of {x}'s distance to {y}'s is {a}:{b}. How far does {x} run?", a * u, f"{a + b} units = {(a + b) * u}, 1 unit = {u}",
+                       wrong={u: "Found one unit and stopped", b * u: f"Found {y}'s distance", **({mixed(F((a + b) * u, a)): f"Divided by {a}, not by {a + b}"} if a > 1 else {})}, figure=fig)
+        return ask(f"{x} and {y} share rice in the ratio {a}:{b}. {x} gets {a * u} g. How many grams does {y} get?", b * u, f"{a} units = {a * u}, 1 unit = {u}",
+                   wrong={u: "Found one unit and stopped", **({a * u + b - a: "Added the difference of the ratio numbers"} if b > a else {a * u - (a - b): "Took away the difference of the ratio numbers"}), (a + b) * u: "Gave the total"}, figure=fig)
+    a, b, c = _three(r, 9); u = r.choice([4, 5, 6, 8, 12, 15, 20])
+    if k == 2:
+        while b == c:
+            a, b, c = _three(r, 9)
+        hi, lo = (b, c) if b > c else (c, b); nh, nl = ("crew", "kids") if b > c else ("kids", "crew")
+        return ask(f"Adults, crew and kids are in the ratio {a}:{b}:{c}. There are {(hi - lo) * u} more {nh} than {nl}. How many adults?", a * u,
+                   f"{hi - lo} units = {(hi - lo) * u}, 1 unit = {u}", wrong={u: "Found one unit and stopped", hi * u: f"Found the {nh}", (hi - lo) * u * a: f"Multiplied the difference by {a}"},
+                   figure={"kind": "tape", "names": ["adults", "crew", "kids"], "bars": [_units(a), _units(b), _units(c)]})
+    return ask(f"Apples, pears and oranges are in the ratio {a}:{b}:{c}. There are {a * u} apples. How many fruits in all?", (a + b + c) * u,
+               f"{a} units = {a * u}, 1 unit = {u}, {a + b + c} units in all", wrong={u: "Found one unit and stopped", (b + c) * u: "Left out the apples", a * u + b + c: "Added the ratio numbers to the apples"},
+               figure={"kind": "tape", "names": ["apples", "pears", "oranges"], "bars": [_units(a), _units(b), _units(c)]})
+
+
+def _usd(x):
+    x = F(x)
+    return str(x.numerator) if x.denominator == 1 else f"{D(x.numerator) / x.denominator:.2f}"
+
+
+@template("6.RP.A.3.c", "c75962", "Sales tax, discount and interest")
+def money_percent(r):
+    k = r.randrange(6); who = r.choice(KIDS)
+    if k < 2:
+        P, t = 10 * r.randint(4, 90), r.randint(3, 8); tax = F(P * t, 100); thing = r.choice(["camera", "bike", "phone", "desk"])
+        if k == 0:
+            return ask(f"A {thing} costs ${P} before tax. The sales tax is {t}%. How many dollars is the tax?", _usd(tax), f"{t}/100 × {P}",
+                       wrong={_usd(P + tax): "Gave the price with the tax", _usd(tax * 10): "Divided by 10, not 100", P - t: "Took the percent as dollars"})
+        return ask(f"A {thing} costs ${P} before tax. How many dollars does it cost with {t}% sales tax?", _usd(P + tax), f"Tax: {_usd(tax)}, then {P} + {_usd(tax)}",
+                   wrong={_usd(tax): "Gave only the tax", P + t: "Added the percent as dollars", _usd(P - tax): "Took the tax off"})
+    if k == 2:
+        P, d = 20 * r.randint(2, 60), r.choice([10, 15, 20, 25, 30, 40]); off = F(P * d, 100)
+        return ask(f"A coat usually costs ${P}. In a sale there is {d}% off. How many dollars does it cost in the sale?", _usd(P - off), f"{d}% of {P} = {_usd(off)}, then {P} – {_usd(off)}",
+                   wrong={_usd(off): "Gave the discount, not the sale price", P - d: "Took the percent off as dollars", _usd(P + off): "Added the discount"})
+    if k == 3:
+        P, i = 1000 * r.randint(1, 20), r.randint(2, 6); it = P * i // 100
+        return ask(f"{who} puts ${big(P)} in a bank that pays {i}% interest a year. How many dollars are in the account after 1 year?", big(P + it), f"Interest: {big(it)}, then {big(P)} + {big(it)}",
+                   wrong={big(it): "Gave only the interest", big(P + i): "Added the percent as dollars"})
+    if k == 4:
+        S, p, q = 100 * r.randint(20, 60), r.choice([20, 25, 30, 35]), r.choice([10, 15, 20, 30]); left = S * (100 - p - q) // 100
+        return ask(f"{who} earns ${big(S)} a month, spends {p}% of it on rent and {q}% on food. How many dollars are left?", big(left), f"{100 - p - q}% of {big(S)}",
+                   wrong={big(S - left): "Gave what was spent, not what is left", big(S * (100 - p) // 100): "Took away only the rent", big(S - p - q): "Took the percents as dollars"})
+    C, p = r.choice([20, 30, 40, 50, 60, 80]), r.choice([10, 20, 25, 40, 60, 75])
+    return ask(f"A tank holds {C} liters. It is {p}% full. How many more liters are needed to fill it?", dec(D(C * (100 - p)) / 100), f"{100 - p}% of {C}",
+               wrong={dec(D(C * p) / 100): "Gave what is in the tank", C - p: "Took the percent as liters"})

@@ -198,12 +198,12 @@ def _draw_tenframe(c, fig, fx, fy, fw, fh):
 
 @picture("tape")
 def _draw_tape(c, fig, fx, fy, fw, fh):
-    """Tape diagrams. `bars`: one or two bars, each a list of parts {"label", "w"}
+    """Tape diagrams. `bars`: one to three bars, each a list of parts {"label", "w"}
     (w sets the part's length; "dashed" draws a part still to find). `names` labels
     the bars on the left; `total` is shown with a bracket over the first bar."""
     bars, names, total = fig["bars"], fig.get("names"), fig.get("total")
-    assert 1 <= len(bars) <= 2 and all(bars), fig
-    left = 24 if names else 2
+    assert 1 <= len(bars) <= 3 and all(bars), fig
+    left = max(24, 6 + 4.5 * max(map(len, names))) if names else 2
     longest = max(sum(p["w"] for p in b) for b in bars)
     unit = (fw - left - 4) / longest
     h = min(16, (fh - (14 if total else 4)) / len(bars) - 6)
